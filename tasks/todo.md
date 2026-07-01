@@ -455,3 +455,20 @@
 - Tests cover matching, modified, and missing backup files.
 - Skipped restore workflow, hash-chain audit, and backup encryption by scope.
 - `dotnet test ReserveForce.sln` passed: 50 tests.
+
+## US-022 Minimal Backup Integrity Reason Plan
+
+- [x] Record high-risk Harness intake and story for backup integrity reason.
+- [x] Add minimal integrity result with `OK`, `MISSING_FILE`, and `HASH_MISMATCH`.
+- [x] Keep existing boolean verify method.
+- [x] Test each integrity status.
+- [x] Run `dotnet test` and Harness story verification.
+
+## US-022 Minimal Backup Integrity Reason Review
+
+- Added `BackupIntegrityResult` with `IsValid` and `Status`.
+- `BackupIntegrityVerifier.CheckAsync` reports `OK`, `MISSING_FILE`, or `HASH_MISMATCH`.
+- `VerifyAsync` remains as the pass/fail wrapper.
+- Tests cover each status.
+- Skipped restore workflow, user-facing error messages, and recovery actions by scope.
+- `dotnet test ReserveForce.sln` passed: 50 tests.

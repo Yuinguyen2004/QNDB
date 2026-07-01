@@ -15,7 +15,12 @@ public sealed class BackupIntegrityVerifierTests
 
         try
         {
-            Assert.True(await new BackupIntegrityVerifier(database.Context).VerifyAsync(backup.Id));
+            var verifier = new BackupIntegrityVerifier(database.Context);
+            var result = await verifier.CheckAsync(backup.Id);
+
+            Assert.True(result.IsValid);
+            Assert.Equal("OK", result.Status);
+            Assert.True(await verifier.VerifyAsync(backup.Id));
         }
         finally
         {
@@ -34,6 +39,7 @@ public sealed class BackupIntegrityVerifierTests
             await File.AppendAllTextAsync(backup.BackupPath, "changed");
 
             Assert.False(await new BackupIntegrityVerifier(database.Context).VerifyAsync(backup.Id));
+            Assert.Equal("HASH_MISMATCH", (await new BackupIntegrityVerifier(database.Context).CheckAsync(backup.Id)).Status);
         }
         finally
         {
@@ -48,7 +54,9 @@ public sealed class BackupIntegrityVerifierTests
         var backup = await SeedBackupAsync(database.Context, "backup content");
         File.Delete(backup.BackupPath);
 
-        Assert.False(await new BackupIntegrityVerifier(database.Context).VerifyAsync(backup.Id));
+        var result = await new BackupIntegrityVerifier(database.Context).CheckAsync(backup.Id);
+        Assert.False(result.IsValid);
+        Assert.Equal("MISSING_FILE", result.Status);
     }
 
     private static async Task<ImportBackup> SeedBackupAsync(ReserveForceDbContext dbContext, string content)
