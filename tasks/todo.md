@@ -1,0 +1,362 @@
+# Todo
+
+- [x] Record Harness intake for official Excel template analysis.
+- [x] Inspect `QNDB_đợt_2_final.xlsx` without modifying it.
+- [x] Extract sheet structure, dimensions, merged headers, hidden sheets/columns, validations, formulas, and print/template features.
+- [x] Compare discovered workbook structure against `SPEC_v0.3.md` and `DB_SCHEMA_v0.2.md`.
+- [x] Summarize Phase 1 implementation implications and verification path.
+
+## Review
+
+- `QNDB_đợt_2_final.xlsx` matches the 11-sheet official template list from `SPEC_v0.3.md`.
+- The workbook contains personnel-like data; future docs/tests/screenshots must use fake data.
+- Sheets 1, 4, and 5 have 299 STT rows and 156 populated CCCD values, so empty CCCD support is mandatory.
+- Hidden lookup sheets, hidden code columns, merged headers, validations, and print/filter settings are part of the contract.
+
+## US-001 Implementation Plan
+
+- [x] Record Harness intake for template detector implementation.
+- [x] Create minimal .NET solution with `ReserveForce.Template` and `ReserveForce.Tests`.
+- [x] Implement read-only official template detector.
+- [x] Add tests for sheet order, hidden lookup sheets, header rows, and STT alignment.
+- [x] Run `dotnet test`.
+- [x] Update Harness story evidence and trace.
+
+## US-001 Implementation Review
+
+- Created `ReserveForce.sln`, `src/ReserveForce.Template`, and `tests/ReserveForce.Tests`.
+- Added read-only `OfficialTemplateDetector` using ClosedXML.
+- Added tests against the official workbook for sheet order, hidden lookup sheets, hidden columns, validation ranges, and STT/CCCD alignment.
+- `dotnet test ReserveForce.sln` passed: 4 tests.
+- Registered Harness `coverage` provider `dotnet-test`.
+
+## US-001 Header Mapping Plan
+
+- [x] Record Harness intake for header extraction.
+- [x] Add read-only row 6/7 column header extraction.
+- [x] Test required columns and merged child headers on sheets 1, 4, and 5.
+- [x] Run `dotnet test`.
+- [x] Update story evidence and trace.
+
+## US-001 Header Mapping Review
+
+- Added `ColumnHeader` extraction for rows 6 and 7.
+- Kept mapping literal: no canonical field guessing yet.
+- `dotnet test ReserveForce.sln` passed: 6 tests.
+
+## US-001 Column Metadata Plan
+
+- [x] Record Harness intake for required/hidden/validation metadata.
+- [x] Mark required columns from header `*`.
+- [x] Mark hidden helper columns on headers.
+- [x] Attach row-8 list validation formula where present.
+- [x] Run `dotnet test`.
+- [x] Update story evidence and trace.
+
+## US-001 Column Metadata Review
+
+- Added `IsRequired`, `IsHidden`, and `ValidationFormula` to column headers.
+- Validation formula is read from the first data row cell for each column.
+- `dotnet test ReserveForce.sln` passed: 8 tests.
+
+## US-001 Lookup Resolution Plan
+
+- [x] Record Harness intake for validation lookup resolution.
+- [x] Resolve hidden-sheet validation range formulas into lookup values.
+- [x] Test rank and administrative-unit validation lists.
+- [x] Run `dotnet test`.
+- [x] Update story evidence and trace.
+
+## US-001 Lookup Resolution Review
+
+- Added `ValidationLookup` collection keyed by validation formula.
+- Resolved direct hidden-sheet range formulas such as `DuLieuThamChieu!$CP$3:$CP$4`.
+- `dotnet test ReserveForce.sln` passed: 9 tests.
+
+## US-001 Lookup Name-Code Plan
+
+- [x] Record Harness intake for lookup name-code pairs.
+- [x] Read adjacent code values for validation lookup names.
+- [x] Test reserve-grade and administrative-unit name/code pairs.
+- [x] Run `dotnet test`.
+- [x] Update story evidence and trace.
+
+## US-001 Lookup Name-Code Review
+
+- Added `LookupItem(Name, Code)` for validation lookup entries.
+- Codes are read from the adjacent column next to the validation name range.
+- `dotnet test ReserveForce.sln` passed: 10 tests.
+
+## US-001 Safe Template Copy Plan
+
+- [x] Record Harness intake for safe template copy.
+- [x] Add copy method that refuses to overwrite by default.
+- [x] Test copied workbook is still detected as official template.
+- [x] Test source workbook hash does not change.
+- [x] Run `dotnet test`.
+- [x] Update story evidence and trace.
+
+## US-001 Safe Template Copy Review
+
+- Added `OfficialTemplateWorkbook.CopyTemplate`.
+- Copy refuses overwrite by default.
+- Tests verify copied workbook is still official and source hash is unchanged.
+- `dotnet test ReserveForce.sln` passed: 12 tests.
+
+## US-001 LibreOffice Openability Review
+
+- LibreOffice 24.2.7.2 converted a copied official template in headless mode.
+- The converted workbook preserved expected sheet order, hidden lookup sheets, and merged headers in smoke checks.
+
+## US-001 Harness Verification Review
+
+- Added story verify command: `dotnet test ReserveForce.sln`.
+- `scripts/bin/harness-cli story verify US-001` passed.
+- US-001 is implemented for the foundation scope; full app E2E remains future work.
+
+## US-002 SQLite Schema Rule Plan
+
+- [x] Record Harness intake and story for SQLite schema rule proof.
+- [x] Create `ReserveForce.Data` project.
+- [x] Add EF Core SQLite 8.x.
+- [x] Implement minimal `quan_nhan` entity and DbContext.
+- [x] Add unique partial index for non-empty `citizen_id_normalized`.
+- [x] Test multiple null CCCD records, duplicate non-null CCCD rejection, PK is `id`, and CCCD normalization.
+- [x] Run `dotnet test` and Harness story verification.
+
+## US-002 SQLite Schema Rule Review
+
+- Added `ReserveForce.Data`.
+- Added minimal `QuanNhan` and `ReserveForceDbContext`.
+- Proved `id` is PK and `citizen_id_normalized` is unique only when present.
+- Skipped SQLCipher, migrations, and full schema by scope.
+- `dotnet test ReserveForce.sln` passed: 17 tests.
+- `scripts/bin/harness-cli story verify US-002` passed.
+
+## US-003 Minimal Import Staging Plan
+
+- [x] Record Harness intake and story for minimal import staging.
+- [x] Add minimal `import_batch` and `import_row` entities.
+- [x] Create `ReserveForce.Import` staging service.
+- [x] Stage sheets 1, 4, and 5 from the official workbook.
+- [x] Test one batch, 299 sheet-1 rows, null CCCD preservation, and no `quan_nhan` writes.
+- [x] Run `dotnet test` and Harness story verification.
+
+## US-003 Minimal Import Staging Review
+
+- Added minimal staging tables to `ReserveForce.Data`.
+- Added `ReserveForce.Import` with `OfficialTemplateStager`.
+- Staging reads only STT and CCCD from sheets 1, 4, and 5.
+- `raw_json` intentionally stores only row number, STT, and raw CCCD for now.
+- `dotnet test ReserveForce.sln` passed: 21 tests.
+- `scripts/bin/harness-cli story verify US-003` passed.
+
+## US-004 Minimal Staged CCCD Quality Scan Plan
+
+- [x] Record Harness intake and story for staged CCCD quality scan.
+- [x] Add minimal `data_quality_issue` entity.
+- [x] Add scanner for `MISSING_CCCD` and `INVALID_CCCD`.
+- [x] Make scanner clear existing batch issues before re-scan.
+- [x] Test missing, invalid, valid, and idempotent scan behavior.
+- [x] Run `dotnet test` and Harness story verification.
+
+## US-004 Minimal Staged CCCD Quality Scan Review
+
+- Added minimal `DataQualityIssue`.
+- Added `StagedCccdQualityScanner`.
+- Scanner handles `MISSING_CCCD`, `INVALID_CCCD`, valid CCCD, and re-scan clearing.
+- `dotnet test ReserveForce.sln` passed: 25 tests.
+- `scripts/bin/harness-cli story verify US-004` passed.
+
+## US-005 Minimal Import Commit Plan
+
+- [x] Record Harness intake and story for minimal import commit.
+- [x] Extend staging `raw_json` with `full_name_raw` from sheet 1 column F.
+- [x] Add create-only import committer for sheet 1.
+- [x] Skip rows with `ERROR` issues.
+- [x] Allow missing-CCCD warning rows.
+- [x] Test internal ID creation and minimal field mapping.
+- [x] Run `dotnet test` and Harness story verification.
+
+## US-005 Minimal Import Commit Review
+
+- Added `MinimalImportCommitter`.
+- Commit uses only sheet `1.Thông tin chung`.
+- Rows with `ERROR` issues are skipped; missing-CCCD warning rows can create personnel.
+- Mapping remains minimal: `full_name`, `full_name_normalized`, `citizen_id_normalized`, timestamps.
+- Skipped existing-record update and conflict review by scope.
+- `dotnet test ReserveForce.sln` passed: 30 tests.
+- `scripts/bin/harness-cli story verify US-005` passed.
+
+## US-006 Minimal CCCD Conflict Detection Plan
+
+- [x] Record Harness intake and story for CCCD conflict detection.
+- [x] Add minimal `import_conflict` entity.
+- [x] Add scanner for `CITIZEN_ID_EXISTS`.
+- [x] Make committer skip rows with pending conflicts.
+- [x] Test conflict creation, conflict skip, and non-conflict commit.
+- [x] Run `dotnet test` and Harness story verification.
+
+## US-006 Minimal CCCD Conflict Detection Review
+
+- Added minimal `ImportConflict`.
+- Added `StagedCccdConflictDetector`.
+- `MinimalImportCommitter` skips rows with pending conflicts.
+- Skipped conflict resolution, diff fields, UI, and AI explanation.
+- `dotnet test ReserveForce.sln` passed: 33 tests.
+- `scripts/bin/harness-cli story verify US-006` passed.
+
+## US-007 Minimal CCCD Conflict Resolution Plan
+
+- [x] Record Harness intake and story for minimal conflict resolution.
+- [x] Add minimal conflict resolution fields and resolver.
+- [x] Keep committer from writing rows resolved as keep-existing or skip-row.
+- [x] Test keep-existing and skip-row behavior.
+- [x] Run `dotnet test` and Harness story verification.
+
+## US-007 Minimal CCCD Conflict Resolution Review
+
+- Added minimal `resolved_action` and `resolved_at` fields to `ImportConflict`.
+- Added `MinimalConflictResolver` for `KEEP_EXISTING` and `SKIP_IMPORT_ROW`.
+- `MinimalImportCommitter` skips pending conflicts and resolved no-write conflict actions.
+- Skipped `UPDATE_FROM_IMPORT`, field merge, UI, audit, and AI explanation by scope.
+- `dotnet test ReserveForce.sln` passed: 36 tests.
+- `scripts/bin/harness-cli story verify US-007` passed.
+
+## US-008 Minimal In-File CCCD Duplicate Scan Plan
+
+- [x] Record Harness intake and story for staged duplicate CCCD scan.
+- [x] Extend existing staged CCCD quality scanner with sheet-1 duplicate detection.
+- [x] Test duplicate valid CCCD creates `ERROR / DUPLICATE_CCCD`.
+- [x] Test duplicate rows are skipped by minimal commit.
+- [x] Run `dotnet test` and Harness story verification.
+
+## US-008 Minimal In-File CCCD Duplicate Scan Review
+
+- Extended `StagedCccdQualityScanner` to create `ERROR / DUPLICATE_CCCD` for duplicate valid CCCD values in sheet `1.Thông tin chung`.
+- Duplicate rows are skipped by existing `MinimalImportCommitter` error handling.
+- Cross-sheet repeated CCCD values are allowed in this slice because sheets 1/4/5 can refer to the same person.
+- Skipped `DUPLICATE_IN_FILE` conflict review, UI, and cross-sheet person linking by scope.
+- `dotnet test ReserveForce.sln` passed: 39 tests.
+- `scripts/bin/harness-cli story verify US-008` passed.
+
+## US-009 Minimal Missing Full Name Scan Plan
+
+- [x] Record Harness intake and story for missing full-name scan.
+- [x] Extend existing staged quality scanner with sheet-1 `full_name_raw` check.
+- [x] Test missing or blank full name creates `ERROR / MISSING_FULL_NAME`.
+- [x] Test rows missing full name are skipped by minimal commit.
+- [x] Run `dotnet test` and Harness story verification.
+
+## US-009 Minimal Missing Full Name Scan Review
+
+- Extended `StagedCccdQualityScanner` to create `ERROR / MISSING_FULL_NAME` when sheet `1.Thông tin chung` lacks usable `full_name_raw`.
+- Rows missing full name are skipped by existing `MinimalImportCommitter` error handling.
+- Existing missing, invalid, and duplicate CCCD scan behavior remains covered.
+- Skipped non-sheet-1 full-name checks, UI, and broader required-field scan by scope.
+- `dotnet test ReserveForce.sln` passed: 42 tests.
+- `scripts/bin/harness-cli story verify US-009` passed.
+
+## US-010 Minimal Import Batch Summary Counts Plan
+
+- [x] Record Harness intake and story for minimal batch summary counts.
+- [x] Add minimal count fields to `ImportBatch`.
+- [x] Add a refresher for total, warning, error, and conflict row counts.
+- [x] Test counts refresh and idempotent update behavior.
+- [x] Run `dotnet test` and Harness story verification.
+
+## US-010 Minimal Import Batch Summary Counts Review
+
+- Added minimal count fields to `ImportBatch`: `TotalRows`, `WarningRows`, `ErrorRows`, and `ConflictRows`.
+- Added `ImportBatchSummaryRefresher` to refresh counts from staged rows, distinct issue rows, and pending conflicts.
+- Re-running the refresher overwrites stale counts.
+- Skipped `success_rows` and `skipped_rows` because rows do not yet have durable commit outcome state.
+- `dotnet test ReserveForce.sln` passed: 44 tests.
+- `scripts/bin/harness-cli story verify US-010` passed.
+
+## US-011 Minimal Import Row Commit Outcome Plan
+
+- [x] Record Harness intake and story for minimal import row commit outcomes.
+- [x] Add minimal row `commit_outcome` state and batch success/skipped counts.
+- [x] Mark sheet-1 rows as created, skipped by error, or skipped by conflict during commit.
+- [x] Test row outcomes, idempotent recommit prevention, and summary success/skipped counts.
+- [x] Run `dotnet test` and Harness story verification.
+
+## US-011 Minimal Import Row Commit Outcome Review
+
+- Added `ImportRow.CommitOutcome` with minimal outcomes: `CREATED`, `SKIPPED_ERROR`, and `SKIPPED_CONFLICT`.
+- `MinimalImportCommitter` now marks processed sheet-1 rows and ignores rows with an existing outcome on repeat runs.
+- Added `ImportBatch.SuccessRows` and `ImportBatch.SkippedRows`; summary refresh now counts them from row outcomes.
+- Kept outcome state separate from schema `action`, which represents planned import action rather than commit result.
+- `dotnet test ReserveForce.sln` passed: 45 tests.
+- `scripts/bin/harness-cli story verify US-011` passed.
+
+## US-012 Minimal Imported Batch Status Plan
+
+- [x] Record Harness intake and story for minimal imported batch status.
+- [x] Mark batch `IMPORTED` after sheet-1 rows have commit outcomes.
+- [x] Test successful, skipped-error, and skipped-conflict batch status.
+- [x] Keep non-sheet-1 rows out of this minimal status decision.
+- [x] Run `dotnet test` and Harness story verification.
+
+## US-012 Minimal Imported Batch Status Review
+
+- `MinimalImportCommitter` now marks an import batch `IMPORTED` after all sheet `1.Thông tin chung` rows have commit outcomes.
+- Created rows, skipped-error rows, and skipped-conflict rows all complete the minimal commit processing.
+- Non-sheet-1 rows do not block `IMPORTED` status in this slice.
+- Skipped validation states, backup, audit log, cancellation, and UI workflow by scope.
+- `dotnet test ReserveForce.sln` passed: 45 tests.
+- `scripts/bin/harness-cli story verify US-012` passed.
+
+## US-013 Minimal Official Template Import Pipeline Plan
+
+- [x] Record Harness intake and story for a minimal import pipeline helper.
+- [x] Add a thin pipeline that runs staging, quality scan, conflict detection, commit, and summary refresh.
+- [x] Test the pipeline on the official workbook using a temp SQLite database.
+- [x] Verify batch status, staged row counts, commit outcomes, summary counts, and personnel writes.
+- [x] Run `dotnet test` and Harness story verification.
+
+## US-013 Minimal Official Template Import Pipeline Review
+
+- Added `OfficialTemplateImportPipeline` as a thin orchestration helper over existing import services.
+- Pipeline order is staging, quality scan, conflict detection, minimal commit, then summary refresh.
+- Added integration test against the official workbook in temp SQLite.
+- Skipped UI workflow, backup, audit log, transaction wrapper, progress reporting, and new validation rules by scope.
+- `dotnet test ReserveForce.sln` passed: 46 tests.
+- `scripts/bin/harness-cli story verify US-013` passed.
+
+## US-014 Minimal Backup Before Import Hook Plan
+
+- [x] Record high-risk Harness intake and story for backup-before-import.
+- [x] Add SQLite-native `.rfbackup` creation before minimal commit.
+- [x] Wire backup into the official template import pipeline.
+- [x] Test backup file exists and contains no committed personnel rows.
+- [x] Run `dotnet test` and Harness story verification.
+
+## US-014 Minimal Backup Before Import Hook Review
+
+- Added `SqliteBackupCreator` using `SqliteConnection.BackupDatabase`.
+- `OfficialTemplateImportPipeline` creates a `.rfbackup` after staging/scanning/conflict detection and before minimal commit.
+- Integration test opens the backup database and proves `quan_nhan` has no committed rows while staged rows exist.
+- Skipped encryption, restore, backup history, audit log, UI, and transaction wrapper by scope.
+- `dotnet test ReserveForce.sln` passed: 46 tests.
+- `scripts/bin/harness-cli story verify US-014` passed.
+
+## US-015 Minimal Import Committed Audit Log Plan
+
+- [x] Record high-risk Harness intake and story for import committed audit log.
+- [x] Add minimal `audit_log` entity and mapping.
+- [x] Add append-only audit service for `IMPORT_COMMITTED`.
+- [x] Wire audit entry after minimal pipeline summary refresh.
+- [x] Test audit entry action, entity, and summary.
+- [x] Run `dotnet test` and Harness story verification.
+
+## US-015 Minimal Import Committed Audit Log Review
+
+- Added minimal `AuditLog` entity and DbContext mapping for `audit_log`.
+- Added `ImportAuditLogger` to append one `IMPORT_COMMITTED` audit row for the import batch.
+- `OfficialTemplateImportPipeline` logs audit after commit and summary refresh.
+- Integration test asserts action, entity type, entity id, and summary.
+- Skipped actor identity, hash-chain, audit UI, per-row audit, and backup audit by scope.
+- `dotnet test ReserveForce.sln` passed: 46 tests.
+- `scripts/bin/harness-cli story verify US-015` passed.

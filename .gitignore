@@ -7,6 +7,14 @@ harness.db-shm
 target/
 dist/
 
+# .NET build output.
+bin/
+obj/
+
 # Downloaded Harness CLI binary for installed project instances.
 scripts/bin/harness-cli
 scripts/bin/harness-cli.exe
+
+# Local sensitive official templates and generated backups.
+QNDB_*.xlsx
+*.rfbackup

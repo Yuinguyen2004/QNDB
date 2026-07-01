@@ -1,0 +1,78 @@
+# Official Excel Template
+
+## Source Workbook
+
+- File: `QNDB_đợt_2_final.xlsx`
+- Format: `.xlsx`
+- VBA/macros: none detected
+- Sheets: 11
+- Hidden lookup sheets: `DuLieuThamChieu`, `DataSelect`
+- Defined names: `ListPX_79`
+- Data starts at row 8 on visible business sheets.
+- Header rows use merged cells across rows 6 and 7.
+- The workbook contains personnel-like data, so do not publish it or copy row values into docs, tests, screenshots, or commits.
+
+## Required Sheet Set
+
+The official workbook matches the sheet list in `SPEC_v0.3.md`:
+
+1. `1.Thông tin chung`
+2. `2.Thông tin thân nhân`
+3. `3.Quá trình cấp thẻ định danh`
+4. `4.Thông tin đăng ký ngạch dự bị`
+5. `5.Thông tin sắp xếp đơn vị DBĐV`
+6. `6.Thông tin tăng giảm`
+7. `7.Thông tin đăng ký vắng mặt`
+8. `8.Thông tin đăng ký di chuyển`
+9. `9.Quá trình huấn luyện ngạch DB`
+10. `DuLieuThamChieu`
+11. `DataSelect`
+
+## Template Preservation Rules
+
+Import/export code must preserve:
+
+- Sheet names and order.
+- Hidden lookup sheets.
+- Hidden helper/code columns.
+- Hidden rows.
+- Merged row 6/7 headers.
+- Data validation ranges.
+- Freeze panes and filters where present.
+- Print area where present.
+- Column widths, row heights, and cell styles.
+
+Hidden columns are live template fields, especially code columns paired with visible Vietnamese names.
+
+## Observed Business Sheet Shape
+
+| Sheet | Shape | Data rows with STT | Data rows with CCCD | Hidden columns | Data validations |
+| --- | ---: | ---: | ---: | --- | ---: |
+| `1.Thông tin chung` | 1415 x 94 | 299 | 156 | 30 | 189 |
+| `2.Thông tin thân nhân` | 8 x 20 | 0 | 0 | 3 | 3 |
+| `3.Quá trình cấp thẻ định danh` | 8 x 13 | 0 | 0 | 1 | 1 |
+| `4.Thông tin đăng ký ngạch dự bị` | 1413 x 13 | 299 | 156 | 5 | 8 |
+| `5.Thông tin sắp xếp đơn vị DBĐV` | 1413 x 28 | 299 | 156 | 4 | 13 |
+| `6.Thông tin tăng giảm` | 8 x 23 | 0 | 0 | 3 | 3 |
+| `7.Thông tin đăng ký vắng mặt` | 8 x 22 | 0 | 0 | 1 | 3 |
+| `8.Thông tin đăng ký di chuyển` | 8 x 24 | 0 | 0 | 2 | 4 |
+| `9.Quá trình huấn luyện ngạch DB` | 8 x 25 | 0 | 0 | 2 | 2 |
+
+## Import Implications
+
+- `STT` is required for workbook-local row alignment.
+- CCCD is present for only part of the populated rows, so import matching must support empty CCCD.
+- Sheets 1, 4, and 5 currently share 299 `STT` rows and 156 CCCD values.
+- Canonical column mapping must combine row 6 and row 7 headers.
+- Lookup validation sources point into `DuLieuThamChieu` and `DataSelect`; the app should extract lookup items from those sheets before validating imported values.
+
+## Phase 1 Verification
+
+Template foundation is not done until checks can prove:
+
+- Expected sheet names and order.
+- Expected header rows and merged ranges.
+- Expected hidden lookup sheets and hidden helper columns.
+- Expected validation count/ranges for key sheets.
+- STT alignment across sheets 1, 4, and 5.
+- Exported workbook opens in LibreOffice and preserves template structure.
