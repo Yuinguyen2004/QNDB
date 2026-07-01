@@ -569,3 +569,21 @@
 - Test asserts before-restore file prefix, metadata type, audit row, and hash verification.
 - Skipped restore mutation, restore confirmation UI, and restore audit log by scope.
 - `dotnet test ReserveForce.sln` passed: 58 tests.
+
+## US-029 Minimal SQLite Restore Mutation Plan
+
+- [x] Record high-risk Harness intake and story for minimal SQLite restore.
+- [x] Run restore preflight before mutation.
+- [x] Create before-restore backup before restoring.
+- [x] Restore verified backup into current file-backed SQLite database.
+- [x] Test current data is replaced by backup data.
+- [x] Run `dotnet test` and Harness story verification.
+
+## US-029 Minimal SQLite Restore Mutation Review
+
+- Added `BackupRestoreService.RestoreAsync` to run restore preflight before any mutation.
+- Restore creates a `BEFORE_RESTORE` backup before replacing the current SQLite database.
+- SQLite restore uses `SqliteConnection.BackupDatabase` and clears EF tracked entities after mutation.
+- Test asserts current personnel data is replaced by the verified backup data and before-restore file exists.
+- Skipped restore confirmation UI, restore audit log, and preserving backup metadata across full database replacement by scope.
+- `dotnet test ReserveForce.sln` passed: 59 tests.
