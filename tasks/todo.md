@@ -489,3 +489,20 @@
 - Test asserts manual backup file, metadata, audit row, and hash verification.
 - Skipped backup UI, restore workflow, and backup encryption by scope.
 - `dotnet test ReserveForce.sln` passed: 51 tests.
+
+## US-024 Minimal Backup History Query Plan
+
+- [x] Record Harness intake and story for backup history query.
+- [x] Add minimal query service for backup metadata.
+- [x] List backups newest first without opening backup files.
+- [x] Test ordering and missing-file tolerance.
+- [x] Run `dotnet test` and Harness story verification.
+
+## US-024 Minimal Backup History Query Review
+
+- Added `BackupHistoryQuery.ListNewestFirstAsync`.
+- Query returns backup metadata newest first and does not open backup files.
+- Ordering is in memory because SQLite/EF cannot order `DateTimeOffset` server-side.
+- Test covers newest-first order with missing backup files.
+- Skipped backup history UI, pagination, and restore workflow by scope.
+- `dotnet test ReserveForce.sln` passed: 52 tests.
