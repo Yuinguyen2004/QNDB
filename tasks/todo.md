@@ -538,3 +538,18 @@
 - Test covers newest manual backup when filtering and limiting together.
 - Skipped pagination cursors, backup history UI, and server-side `DateTimeOffset` ordering by scope.
 - `dotnet test ReserveForce.sln` passed: 54 tests.
+
+## US-027 Minimal Restore Preflight Plan
+
+- [x] Record high-risk Harness intake and story for restore preflight.
+- [x] Add minimal preflight for backup hash and SQLite openability.
+- [x] Test valid backup, hash mismatch, and invalid SQLite statuses.
+- [x] Run `dotnet test` and Harness story verification.
+
+## US-027 Minimal Restore Preflight Review
+
+- Added `BackupRestorePreflight` that checks stored backup hash before SQLite openability.
+- Preflight returns `OK`, `HASH_MISMATCH`, or `INVALID_SQLITE` for the covered cases.
+- Tests cover valid manual backup, hash mismatch short-circuit, and invalid SQLite file with matching hash.
+- Skipped restore mutation, restore confirmation UI, and restore audit log by scope.
+- `dotnet test ReserveForce.sln` passed: 57 tests.
