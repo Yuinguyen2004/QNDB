@@ -6,8 +6,6 @@ harness.db-shm
 # Rust build output for harness tooling.
 target/
 dist/
-docs/
-scripts/
 
 # Downloaded Harness CLI binary for installed project instances.
 scripts/bin/harness-cli
