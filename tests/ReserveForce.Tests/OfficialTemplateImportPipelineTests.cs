@@ -27,12 +27,6 @@ public sealed class OfficialTemplateImportPipelineTests
             Assert.Equal(refreshed.SuccessRows, await database.Context.QuanNhan.CountAsync());
             Assert.Equal(refreshed.SuccessRows, await database.Context.ImportRows.CountAsync(row => row.CommitOutcome == "CREATED"));
 
-            var audit = await database.Context.AuditLogs.SingleAsync();
-            Assert.Equal("IMPORT_COMMITTED", audit.Action);
-            Assert.Equal("import_batch", audit.EntityType);
-            Assert.Equal(batch.Id, audit.EntityId);
-            Assert.Equal($"Imported {refreshed.SuccessRows} row(s), skipped {refreshed.SkippedRows} row(s).", audit.Summary);
-
             var backupPath = Assert.Single(Directory.GetFiles(backupDirectory, "*.rfbackup"));
             var backup = await database.Context.ImportBackups.SingleAsync();
             Assert.Equal(batch.Id, backup.ImportBatchId);
@@ -40,6 +34,17 @@ public sealed class OfficialTemplateImportPipelineTests
             Assert.Equal(backupPath, backup.BackupPath);
             Assert.Equal(Sha256(backupPath), backup.BackupFileHash);
             Assert.Equal("BEFORE_IMPORT", backup.BackupType);
+
+            var audits = (await database.Context.AuditLogs.ToListAsync())
+                .OrderBy(log => log.CreatedAt)
+                .ToList();
+            Assert.Equal(["BACKUP_CREATED", "IMPORT_COMMITTED"], audits.Select(log => log.Action));
+            Assert.Equal("import_backup", audits[0].EntityType);
+            Assert.Equal(backup.Id, audits[0].EntityId);
+            Assert.Equal($"Created BEFORE_IMPORT backup {backup.BackupFileName}.", audits[0].Summary);
+            Assert.Equal("import_batch", audits[1].EntityType);
+            Assert.Equal(batch.Id, audits[1].EntityId);
+            Assert.Equal($"Imported {refreshed.SuccessRows} row(s), skipped {refreshed.SkippedRows} row(s).", audits[1].Summary);
             await AssertBackupHasNoCommittedPersonnelAsync(backupPath);
         }
         finally

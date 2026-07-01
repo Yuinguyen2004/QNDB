@@ -424,3 +424,19 @@
 - Integration test asserts metadata name/type match the generated pre-import backup.
 - Skipped manual backups, restore backups, and backup history UI by scope.
 - `dotnet test ReserveForce.sln` passed: 47 tests.
+
+## US-020 Minimal Backup Created Audit Log Plan
+
+- [x] Record high-risk Harness intake and story for backup-created audit.
+- [x] Append one `BACKUP_CREATED` audit row after pre-import backup metadata is saved.
+- [x] Test backup-created audit precedes import-committed audit.
+- [x] Run `dotnet test` and Harness story verification.
+
+## US-020 Minimal Backup Created Audit Log Review
+
+- Added `ImportAuditLogger.LogBackupCreatedAsync` for one `BACKUP_CREATED` audit row.
+- `OfficialTemplateImportPipeline` logs backup creation after metadata is saved and before import commit.
+- Integration test asserts `BACKUP_CREATED` then `IMPORT_COMMITTED`.
+- Kept audit actor identity, hash-chain, and per-row audit out of scope.
+- SQLite cannot order `DateTimeOffset` server-side, so the test orders audit rows in memory.
+- `dotnet test ReserveForce.sln` passed: 47 tests.
