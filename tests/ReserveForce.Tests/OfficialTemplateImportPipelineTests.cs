@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
 using ReserveForce.Data;
 using ReserveForce.Import;
@@ -36,6 +37,7 @@ public sealed class OfficialTemplateImportPipelineTests
             var backup = await database.Context.ImportBackups.SingleAsync();
             Assert.Equal(batch.Id, backup.ImportBatchId);
             Assert.Equal(backupPath, backup.BackupPath);
+            Assert.Equal(Sha256(backupPath), backup.BackupFileHash);
             await AssertBackupHasNoCommittedPersonnelAsync(backupPath);
         }
         finally
@@ -58,4 +60,9 @@ public sealed class OfficialTemplateImportPipelineTests
         Assert.Equal(897, await backupContext.ImportRows.CountAsync());
     }
 
+    private static string Sha256(string path)
+    {
+        using var stream = File.OpenRead(path);
+        return Convert.ToHexString(SHA256.HashData(stream));
+    }
 }

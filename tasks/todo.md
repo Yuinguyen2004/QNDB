@@ -392,3 +392,19 @@
 - The rollback test asserts no personnel rows, no row outcomes, and batch status remains `PENDING`.
 - Skipped full pipeline transaction, retry system, and failure UI by scope.
 - `dotnet test ReserveForce.sln` passed: 47 tests.
+
+## US-018 Minimal Backup File Hash Metadata Plan
+
+- [x] Record high-risk Harness intake and story for backup hash metadata.
+- [x] Add minimal backup hash field and SQLite mapping.
+- [x] Store SHA-256 for the generated pre-import `.rfbackup`.
+- [x] Test backup metadata hash matches the generated file.
+- [x] Run `dotnet test` and Harness story verification.
+
+## US-018 Minimal Backup File Hash Metadata Review
+
+- Added `backup_file_hash` to minimal `ImportBackup` metadata.
+- `OfficialTemplateImportPipeline` stores SHA-256 for the generated `.rfbackup`.
+- Integration test asserts the stored hash matches the backup file.
+- Skipped restore-time integrity checks, hash-chain audit, and backup encryption by scope.
+- `dotnet test ReserveForce.sln` passed: 47 tests.

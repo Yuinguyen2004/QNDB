@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using ReserveForce.Data;
 
 namespace ReserveForce.Import;
@@ -13,12 +14,19 @@ public sealed class OfficialTemplateImportPipeline(ReserveForceDbContext dbConte
         dbContext.ImportBackups.Add(new ImportBackup
         {
             ImportBatchId = batch.Id,
-            BackupPath = backupPath
+            BackupPath = backupPath,
+            BackupFileHash = Sha256(backupPath)
         });
         await dbContext.SaveChangesAsync(cancellationToken);
         await new MinimalImportCommitter(dbContext).CommitAsync(batch.Id, cancellationToken);
         await new ImportBatchSummaryRefresher(dbContext).RefreshAsync(batch.Id, cancellationToken);
         await new ImportAuditLogger(dbContext).LogCommittedAsync(batch.Id, cancellationToken);
         return batch;
+    }
+
+    private static string Sha256(string path)
+    {
+        using var stream = File.OpenRead(path);
+        return Convert.ToHexString(SHA256.HashData(stream));
     }
 }
