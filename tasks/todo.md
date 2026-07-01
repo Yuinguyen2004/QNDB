@@ -440,3 +440,18 @@
 - Kept audit actor identity, hash-chain, and per-row audit out of scope.
 - SQLite cannot order `DateTimeOffset` server-side, so the test orders audit rows in memory.
 - `dotnet test ReserveForce.sln` passed: 47 tests.
+
+## US-021 Minimal Backup Hash Verification Plan
+
+- [x] Record high-risk Harness intake and story for backup hash verification.
+- [x] Add minimal verifier for stored backup SHA-256 versus file hash.
+- [x] Test intact backup passes and modified/missing backup fails.
+- [x] Run `dotnet test` and Harness story verification.
+
+## US-021 Minimal Backup Hash Verification Review
+
+- Added `BackupIntegrityVerifier` to compare stored backup SHA-256 with the file hash.
+- Verifier returns false for missing or modified backup files.
+- Tests cover matching, modified, and missing backup files.
+- Skipped restore workflow, hash-chain audit, and backup encryption by scope.
+- `dotnet test ReserveForce.sln` passed: 50 tests.
