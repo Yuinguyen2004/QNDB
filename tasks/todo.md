@@ -408,3 +408,19 @@
 - Integration test asserts the stored hash matches the backup file.
 - Skipped restore-time integrity checks, hash-chain audit, and backup encryption by scope.
 - `dotnet test ReserveForce.sln` passed: 47 tests.
+
+## US-019 Minimal Backup Name And Type Metadata Plan
+
+- [x] Record high-risk Harness intake and story for backup name/type metadata.
+- [x] Add backup file name and backup type fields to minimal metadata.
+- [x] Store generated file name and `BEFORE_IMPORT` type.
+- [x] Test metadata name/type matches the generated pre-import backup.
+- [x] Run `dotnet test` and Harness story verification.
+
+## US-019 Minimal Backup Name And Type Metadata Review
+
+- Added backup file name and backup type fields to minimal `ImportBackup` metadata.
+- `OfficialTemplateImportPipeline` stores the generated file name and `BEFORE_IMPORT` type.
+- Integration test asserts metadata name/type match the generated pre-import backup.
+- Skipped manual backups, restore backups, and backup history UI by scope.
+- `dotnet test ReserveForce.sln` passed: 47 tests.

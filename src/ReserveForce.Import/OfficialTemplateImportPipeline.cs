@@ -14,8 +14,10 @@ public sealed class OfficialTemplateImportPipeline(ReserveForceDbContext dbConte
         dbContext.ImportBackups.Add(new ImportBackup
         {
             ImportBatchId = batch.Id,
+            BackupFileName = Path.GetFileName(backupPath),
             BackupPath = backupPath,
-            BackupFileHash = Sha256(backupPath)
+            BackupFileHash = Sha256(backupPath),
+            BackupType = "BEFORE_IMPORT"
         });
         await dbContext.SaveChangesAsync(cancellationToken);
         await new MinimalImportCommitter(dbContext).CommitAsync(batch.Id, cancellationToken);

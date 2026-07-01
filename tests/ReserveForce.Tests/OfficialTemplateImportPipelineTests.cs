@@ -36,8 +36,10 @@ public sealed class OfficialTemplateImportPipelineTests
             var backupPath = Assert.Single(Directory.GetFiles(backupDirectory, "*.rfbackup"));
             var backup = await database.Context.ImportBackups.SingleAsync();
             Assert.Equal(batch.Id, backup.ImportBatchId);
+            Assert.Equal(Path.GetFileName(backupPath), backup.BackupFileName);
             Assert.Equal(backupPath, backup.BackupPath);
             Assert.Equal(Sha256(backupPath), backup.BackupFileHash);
+            Assert.Equal("BEFORE_IMPORT", backup.BackupType);
             await AssertBackupHasNoCommittedPersonnelAsync(backupPath);
         }
         finally
