@@ -521,3 +521,20 @@
 - Test covers filtering `MANUAL` backups away from `BEFORE_IMPORT`.
 - Skipped backup history UI, pagination, and backup type validation beyond stored values by scope.
 - `dotnet test ReserveForce.sln` passed: 53 tests.
+
+## US-026 Minimal Backup History Limit Plan
+
+- [x] Record Harness intake and story for backup history limit.
+- [x] Add optional limit to backup history query.
+- [x] Preserve backup type filtering with limit.
+- [x] Test newest-N behavior.
+- [x] Run `dotnet test` and Harness story verification.
+
+## US-026 Minimal Backup History Limit Review
+
+- `BackupHistoryQuery.ListNewestFirstAsync` now accepts optional `limit`.
+- Limit is applied after backup type filtering and newest-first ordering.
+- Non-positive limits return an empty list.
+- Test covers newest manual backup when filtering and limiting together.
+- Skipped pagination cursors, backup history UI, and server-side `DateTimeOffset` ordering by scope.
+- `dotnet test ReserveForce.sln` passed: 54 tests.
