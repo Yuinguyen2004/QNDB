@@ -30,42 +30,53 @@ public sealed class MinimalImportCommitter(ReserveForceDbContext dbContext)
             item => item.Id == importBatchId,
             cancellationToken);
 
-        foreach (var row in rows.Where(row => row.CommitOutcome is null))
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        try
         {
-            if (errorRows.Contains(row.Id))
+            foreach (var row in rows.Where(row => row.CommitOutcome is null))
             {
-                row.CommitOutcome = "SKIPPED_ERROR";
-                continue;
+                if (errorRows.Contains(row.Id))
+                {
+                    row.CommitOutcome = "SKIPPED_ERROR";
+                    continue;
+                }
+
+                if (conflictRows.Contains(row.Id))
+                {
+                    row.CommitOutcome = "SKIPPED_CONFLICT";
+                    continue;
+                }
+
+                var fullName = ReadFullName(row.RawJson);
+                if (fullName is null)
+                {
+                    row.CommitOutcome = "SKIPPED_ERROR";
+                    continue;
+                }
+
+                dbContext.QuanNhan.Add(new QuanNhan
+                {
+                    CitizenIdNormalized = row.CitizenIdNormalized,
+                    FullName = fullName,
+                    FullNameNormalized = fullName.ToUpperInvariant()
+                });
+                row.CommitOutcome = "CREATED";
             }
 
-            if (conflictRows.Contains(row.Id))
+            if (rows.Count > 0 && rows.All(row => row.CommitOutcome is not null))
             {
-                row.CommitOutcome = "SKIPPED_CONFLICT";
-                continue;
+                batch.Status = "IMPORTED";
             }
 
-            var fullName = ReadFullName(row.RawJson);
-            if (fullName is null)
-            {
-                row.CommitOutcome = "SKIPPED_ERROR";
-                continue;
-            }
-
-            dbContext.QuanNhan.Add(new QuanNhan
-            {
-                CitizenIdNormalized = row.CitizenIdNormalized,
-                FullName = fullName,
-                FullNameNormalized = fullName.ToUpperInvariant()
-            });
-            row.CommitOutcome = "CREATED";
+            var saved = await dbContext.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return saved;
         }
-
-        if (rows.Count > 0 && rows.All(row => row.CommitOutcome is not null))
+        catch
         {
-            batch.Status = "IMPORTED";
+            await transaction.RollbackAsync(cancellationToken);
+            throw;
         }
-
-        return await dbContext.SaveChangesAsync(cancellationToken);
     }
 
     private static string? ReadFullName(string rawJson)

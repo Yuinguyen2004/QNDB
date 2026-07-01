@@ -377,3 +377,18 @@
 - Skipped restore workflow, encryption, retention policy, and backup audit event by scope.
 - `dotnet test ReserveForce.sln` passed: 46 tests.
 - `scripts/bin/harness-cli story verify US-016` passed.
+
+## US-017 Minimal Import Transaction Boundary Plan
+
+- [x] Record high-risk Harness intake and story for import commit atomicity.
+- [x] Wrap minimal import commit writes in one SQLite transaction.
+- [x] Test a commit failure rolls back personnel rows, row outcomes, and batch status.
+- [x] Run `dotnet test` and Harness story verification.
+
+## US-017 Minimal Import Transaction Boundary Review
+
+- `MinimalImportCommitter` wraps commit mutations and `SaveChangesAsync` in one database transaction.
+- Added rollback proof using duplicate CCCD rows that trigger the SQLite unique index.
+- The rollback test asserts no personnel rows, no row outcomes, and batch status remains `PENDING`.
+- Skipped full pipeline transaction, retry system, and failure UI by scope.
+- `dotnet test ReserveForce.sln` passed: 47 tests.

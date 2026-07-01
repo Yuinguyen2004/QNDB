@@ -89,6 +89,30 @@ public sealed class MinimalImportCommitterTests
         Assert.Equal(1, await database.Context.QuanNhan.CountAsync());
     }
 
+    [Fact]
+    public async Task RollsBackCommitWhenDatabaseWriteFails()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync();
+        var batch = await SeedRowAsync(database.Context, fullName: "NGUYEN VAN A", citizenId: "079123456789");
+        batch.Rows.Add(new ImportRow
+        {
+            ImportBatchId = batch.Id,
+            SheetName = "1.Thông tin chung",
+            RowNumber = 9,
+            Stt = "2",
+            CitizenIdNormalized = "079123456789",
+            RawJson = RawJson("NGUYEN VAN B", "079123456789")
+        });
+        await database.Context.SaveChangesAsync();
+
+        await Assert.ThrowsAsync<DbUpdateException>(() => new MinimalImportCommitter(database.Context).CommitAsync(batch.Id));
+        database.Context.ChangeTracker.Clear();
+
+        Assert.Equal(0, await database.Context.QuanNhan.CountAsync());
+        Assert.All(await database.Context.ImportRows.ToListAsync(), row => Assert.Null(row.CommitOutcome));
+        Assert.Equal("PENDING", (await database.Context.ImportBatches.SingleAsync()).Status);
+    }
+
     private static async Task<ImportBatch> SeedRowAsync(
         ReserveForceDbContext dbContext,
         string fullName,
