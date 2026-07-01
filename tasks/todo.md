@@ -553,3 +553,19 @@
 - Tests cover valid manual backup, hash mismatch short-circuit, and invalid SQLite file with matching hash.
 - Skipped restore mutation, restore confirmation UI, and restore audit log by scope.
 - `dotnet test ReserveForce.sln` passed: 57 tests.
+
+## US-028 Minimal Before Restore Backup Plan
+
+- [x] Record high-risk Harness intake and story for before-restore backup.
+- [x] Add SQLite-native before-restore backup creation.
+- [x] Store `BEFORE_RESTORE` metadata, hash, and audit.
+- [x] Test file prefix, metadata type, audit row, and integrity verification.
+- [x] Run `dotnet test` and Harness story verification.
+
+## US-028 Minimal Before Restore Backup Review
+
+- Added SQLite-native `CreateBeforeRestoreBackupAsync`.
+- `ManualBackupService.CreateBeforeRestoreAsync` records `BEFORE_RESTORE` metadata, hash, and `BACKUP_CREATED` audit.
+- Test asserts before-restore file prefix, metadata type, audit row, and hash verification.
+- Skipped restore mutation, restore confirmation UI, and restore audit log by scope.
+- `dotnet test ReserveForce.sln` passed: 58 tests.

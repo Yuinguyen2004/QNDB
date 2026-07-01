@@ -7,13 +7,32 @@ public sealed class ManualBackupService(ReserveForceDbContext dbContext, string?
 {
     public async Task<ImportBackup> CreateAsync(CancellationToken cancellationToken = default)
     {
-        var backupPath = await new SqliteBackupCreator(dbContext, backupDirectory).CreateManualBackupAsync(cancellationToken);
+        return await CreateBackupAsync(
+            creator => creator.CreateManualBackupAsync(cancellationToken),
+            "MANUAL",
+            cancellationToken);
+    }
+
+    public async Task<ImportBackup> CreateBeforeRestoreAsync(CancellationToken cancellationToken = default)
+    {
+        return await CreateBackupAsync(
+            creator => creator.CreateBeforeRestoreBackupAsync(cancellationToken),
+            "BEFORE_RESTORE",
+            cancellationToken);
+    }
+
+    private async Task<ImportBackup> CreateBackupAsync(
+        Func<SqliteBackupCreator, Task<string>> createBackup,
+        string backupType,
+        CancellationToken cancellationToken)
+    {
+        var backupPath = await createBackup(new SqliteBackupCreator(dbContext, backupDirectory));
         var backup = new ImportBackup
         {
             BackupFileName = Path.GetFileName(backupPath),
             BackupPath = backupPath,
             BackupFileHash = Sha256(backupPath),
-            BackupType = "MANUAL"
+            BackupType = backupType
         };
         dbContext.ImportBackups.Add(backup);
         await dbContext.SaveChangesAsync(cancellationToken);

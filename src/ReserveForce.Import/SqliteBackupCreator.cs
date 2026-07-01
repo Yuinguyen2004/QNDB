@@ -17,6 +17,11 @@ public sealed class SqliteBackupCreator(ReserveForceDbContext dbContext, string?
         return await CreateBackupAsync("manual", cancellationToken);
     }
 
+    public async Task<string> CreateBeforeRestoreBackupAsync(CancellationToken cancellationToken = default)
+    {
+        return await CreateBackupAsync("before-restore", cancellationToken);
+    }
+
     private async Task<string> CreateBackupAsync(string filePrefix, CancellationToken cancellationToken)
     {
         if (dbContext.Database.GetDbConnection() is not SqliteConnection source)
