@@ -33,6 +33,9 @@ public sealed class OfficialTemplateImportPipelineTests
             Assert.Equal($"Imported {refreshed.SuccessRows} row(s), skipped {refreshed.SkippedRows} row(s).", audit.Summary);
 
             var backupPath = Assert.Single(Directory.GetFiles(backupDirectory, "*.rfbackup"));
+            var backup = await database.Context.ImportBackups.SingleAsync();
+            Assert.Equal(batch.Id, backup.ImportBatchId);
+            Assert.Equal(backupPath, backup.BackupPath);
             await AssertBackupHasNoCommittedPersonnelAsync(backupPath);
         }
         finally

@@ -360,3 +360,20 @@
 - Skipped actor identity, hash-chain, audit UI, per-row audit, and backup audit by scope.
 - `dotnet test ReserveForce.sln` passed: 46 tests.
 - `scripts/bin/harness-cli story verify US-015` passed.
+
+## US-016 Minimal Import Backup History Row Plan
+
+- [x] Record high-risk Harness intake and story for backup metadata.
+- [x] Add minimal backup history entity and SQLite mapping.
+- [x] Record one backup metadata row after pre-commit backup creation.
+- [x] Test pipeline creates both backup file and matching metadata row.
+- [x] Run `dotnet test` and Harness story verification.
+
+## US-016 Minimal Import Backup History Row Review
+
+- Added minimal `ImportBackup` entity and DbContext mapping for `import_backup`.
+- `OfficialTemplateImportPipeline` records the generated `.rfbackup` path for the import batch before personnel commit.
+- Integration test asserts one backup metadata row points to the generated backup file.
+- Skipped restore workflow, encryption, retention policy, and backup audit event by scope.
+- `dotnet test ReserveForce.sln` passed: 46 tests.
+- `scripts/bin/harness-cli story verify US-016` passed.

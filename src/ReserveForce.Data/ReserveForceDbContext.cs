@@ -10,6 +10,7 @@ public sealed class ReserveForceDbContext(DbContextOptions<ReserveForceDbContext
     public DbSet<DataQualityIssue> DataQualityIssues => Set<DataQualityIssue>();
     public DbSet<ImportConflict> ImportConflicts => Set<ImportConflict>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+    public DbSet<ImportBackup> ImportBackups => Set<ImportBackup>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -133,6 +134,20 @@ public sealed class ReserveForceDbContext(DbContextOptions<ReserveForceDbContext
 
             entity.HasIndex(log => log.Action);
             entity.HasIndex(log => log.EntityId);
+        });
+
+        modelBuilder.Entity<ImportBackup>(entity =>
+        {
+            entity.ToTable("import_backup");
+
+            entity.HasKey(backup => backup.Id);
+
+            entity.Property(backup => backup.Id).HasColumnName("id");
+            entity.Property(backup => backup.ImportBatchId).HasColumnName("import_batch_id").IsRequired();
+            entity.Property(backup => backup.BackupPath).HasColumnName("backup_path").IsRequired();
+            entity.Property(backup => backup.CreatedAt).HasColumnName("created_at").IsRequired();
+
+            entity.HasIndex(backup => backup.ImportBatchId);
         });
     }
 }

@@ -9,7 +9,13 @@ public sealed class OfficialTemplateImportPipeline(ReserveForceDbContext dbConte
         var batch = await new OfficialTemplateStager(dbContext).StageAsync(workbookPath, cancellationToken);
         await new StagedCccdQualityScanner(dbContext).ScanAsync(batch.Id, cancellationToken);
         await new StagedCccdConflictDetector(dbContext).DetectAsync(batch.Id, cancellationToken);
-        await new SqliteBackupCreator(dbContext, backupDirectory).CreateBeforeImportBackupAsync(cancellationToken);
+        var backupPath = await new SqliteBackupCreator(dbContext, backupDirectory).CreateBeforeImportBackupAsync(cancellationToken);
+        dbContext.ImportBackups.Add(new ImportBackup
+        {
+            ImportBatchId = batch.Id,
+            BackupPath = backupPath
+        });
+        await dbContext.SaveChangesAsync(cancellationToken);
         await new MinimalImportCommitter(dbContext).CommitAsync(batch.Id, cancellationToken);
         await new ImportBatchSummaryRefresher(dbContext).RefreshAsync(batch.Id, cancellationToken);
         await new ImportAuditLogger(dbContext).LogCommittedAsync(batch.Id, cancellationToken);
