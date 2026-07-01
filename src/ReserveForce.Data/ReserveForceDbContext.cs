@@ -143,7 +143,7 @@ public sealed class ReserveForceDbContext(DbContextOptions<ReserveForceDbContext
             entity.HasKey(backup => backup.Id);
 
             entity.Property(backup => backup.Id).HasColumnName("id");
-            entity.Property(backup => backup.ImportBatchId).HasColumnName("import_batch_id").IsRequired();
+            entity.Property(backup => backup.ImportBatchId).HasColumnName("import_batch_id");
             entity.Property(backup => backup.BackupFileName).HasColumnName("backup_file_name").IsRequired();
             entity.Property(backup => backup.BackupPath).HasColumnName("backup_path").IsRequired();
             entity.Property(backup => backup.BackupFileHash).HasColumnName("backup_file_hash").IsRequired();

@@ -472,3 +472,20 @@
 - Tests cover each status.
 - Skipped restore workflow, user-facing error messages, and recovery actions by scope.
 - `dotnet test ReserveForce.sln` passed: 50 tests.
+
+## US-023 Minimal Manual SQLite Backup Plan
+
+- [x] Record high-risk Harness intake and story for manual SQLite backup.
+- [x] Allow backup metadata without an import batch.
+- [x] Create manual SQLite backup with metadata, hash, and audit.
+- [x] Test manual backup file, metadata, audit, and integrity verification.
+- [x] Run `dotnet test` and Harness story verification.
+
+## US-023 Minimal Manual SQLite Backup Review
+
+- `ImportBackup.ImportBatchId` is nullable so non-import backups can be tracked.
+- Added `SqliteBackupCreator.CreateManualBackupAsync` using the existing SQLite-native backup flow.
+- Added `ManualBackupService` to create manual backup metadata, hash, and `BACKUP_CREATED` audit.
+- Test asserts manual backup file, metadata, audit row, and hash verification.
+- Skipped backup UI, restore workflow, and backup encryption by scope.
+- `dotnet test ReserveForce.sln` passed: 51 tests.
