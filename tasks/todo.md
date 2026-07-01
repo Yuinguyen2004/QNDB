@@ -506,3 +506,18 @@
 - Test covers newest-first order with missing backup files.
 - Skipped backup history UI, pagination, and restore workflow by scope.
 - `dotnet test ReserveForce.sln` passed: 52 tests.
+
+## US-025 Minimal Backup History Type Filter Plan
+
+- [x] Record Harness intake and story for backup history type filtering.
+- [x] Add optional backup type filter to backup history query.
+- [x] Test newest-first listing for a selected backup type.
+- [x] Run `dotnet test` and Harness story verification.
+
+## US-025 Minimal Backup History Type Filter Review
+
+- `BackupHistoryQuery.ListNewestFirstAsync` now accepts an optional `backupType`.
+- Query still returns metadata newest first and does not open backup files.
+- Test covers filtering `MANUAL` backups away from `BEFORE_IMPORT`.
+- Skipped backup history UI, pagination, and backup type validation beyond stored values by scope.
+- `dotnet test ReserveForce.sln` passed: 53 tests.

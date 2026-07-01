@@ -19,14 +19,32 @@ public sealed class BackupHistoryQueryTests
         Assert.Equal([newer.Id, older.Id], backups.Select(backup => backup.Id));
     }
 
-    private static ImportBackup Backup(string fileName, DateTimeOffset createdAt)
+    [Fact]
+    public async Task FiltersBackupMetadataByType()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync();
+        var manual = Backup("manual.rfbackup", DateTimeOffset.UtcNow, "MANUAL");
+        var beforeImport = Backup("before-import.rfbackup", DateTimeOffset.UtcNow.AddMinutes(1), "BEFORE_IMPORT");
+        database.Context.ImportBackups.AddRange(manual, beforeImport);
+        await database.Context.SaveChangesAsync();
+
+        var backups = await new BackupHistoryQuery(database.Context).ListNewestFirstAsync("MANUAL");
+
+        var backup = Assert.Single(backups);
+        Assert.Equal(manual.Id, backup.Id);
+    }
+
+    private static ImportBackup Backup(
+        string fileName,
+        DateTimeOffset createdAt,
+        string backupType = "MANUAL")
     {
         return new ImportBackup
         {
             BackupFileName = fileName,
             BackupPath = Path.Combine(Path.GetTempPath(), fileName),
             BackupFileHash = "hash",
-            BackupType = "MANUAL",
+            BackupType = backupType,
             CreatedAt = createdAt
         };
     }
