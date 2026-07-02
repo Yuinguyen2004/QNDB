@@ -12,6 +12,8 @@ Output:
 dist/qndb-showcase/
 ```
 
+The package includes `manifest.txt` with the build timestamp, packaged app/CLI artifacts, smoke commands, and expected backup integrity token `OK`.
+
 ## Demo Flow
 
 1. Run `ReserveForce.App`.

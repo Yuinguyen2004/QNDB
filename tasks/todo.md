@@ -1,5 +1,19 @@
 # Todo
 
+## US-042 Demo Release Manifest Plan
+
+- [x] Record Harness intake and story for demo release manifest.
+- [x] Generate `manifest.txt` in the demo package.
+- [x] Update `docs/DEMO.md` to mention the manifest.
+- [x] Verify package build, manifest content, packaged CLI `OK`, Harness verify, trace, and commit.
+
+## US-042 Demo Release Manifest Review
+
+- Demo package now includes `manifest.txt` with build timestamp, app/CLI artifacts, smoke commands, and expected integrity token.
+- `scripts/demo-package.sh` passed and manifest content was checked.
+- Packaged CLI backup/list smoke proved `| OK`.
+- `dotnet test ReserveForce.sln` passed: 71 tests.
+
 ## US-041 Demo Package Integrity Smoke Plan
 
 - [x] Record Harness intake and story for demo package integrity smoke.
