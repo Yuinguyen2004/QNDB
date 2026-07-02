@@ -14,10 +14,11 @@ internal sealed class SqliteTestDatabase : IAsyncDisposable
     }
 
     public ReserveForceDbContext Context { get; }
+    public string Path => _path;
 
     public static async Task<SqliteTestDatabase> CreateAsync()
     {
-        var path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.db");
+        var path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"{Guid.NewGuid():N}.db");
         var options = new DbContextOptionsBuilder<ReserveForceDbContext>()
             .UseSqlite($"Data Source={path}")
             .Options;

@@ -18,3 +18,4 @@ scripts/bin/harness-cli.exe
 # Local sensitive official templates and generated backups.
 QNDB_*.xlsx
 *.rfbackup
+data/

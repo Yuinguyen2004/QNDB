@@ -587,3 +587,97 @@
 - Test asserts current personnel data is replaced by the verified backup data and before-restore file exists.
 - Skipped restore confirmation UI, restore audit log, and preserving backup metadata across full database replacement by scope.
 - `dotnet test ReserveForce.sln` passed: 59 tests.
+
+## US-030 Minimal Customer Showcase MVP Plan
+
+- [x] Record Harness intake and story for a customer-showcase MVP surface.
+- [x] Add a minimal console app over the existing import, backup, and audit services.
+- [x] Add import, status, and backup-list commands with Vietnamese summary output.
+- [x] Keep output aggregate-only because the official workbook contains personnel-like data.
+- [x] Run `dotnet test`, smoke the console commands, and verify the Harness story.
+- [x] Document result and skipped scope.
+
+## US-030 Minimal Customer Showcase MVP Review
+
+- Added `ReserveForce.Cli` with `import`, `status`, and `backups` commands.
+- `import` creates/opens a file-backed SQLite database, runs the existing official-template import pipeline, creates a before-import backup, records audit rows, and prints aggregate Vietnamese summary counts.
+- `status` prints current persisted counts without exposing row-level personnel data.
+- `backups` lists backup metadata newest first.
+- Added a regression test for CLI `status` over SQLite `DateTimeOffset` data.
+- Skipped desktop UI, login, encryption, restore command exposure, and export because the shortest customer-showcase slice is the already-tested import/backup workflow.
+- `dotnet test ReserveForce.sln --no-build` passed: 60 tests.
+- Smoke commands passed for import, status, and backups against the official workbook.
+
+## US-031 Minimal Avalonia Showcase UI Plan
+
+- [x] Record Harness intake and story for a minimal Avalonia showcase UI.
+- [x] Scaffold the smallest Avalonia desktop app that fits the existing .NET solution.
+- [x] Reuse existing import, backup, audit, and status query behavior; do not duplicate backend rules in UI.
+- [x] Build one Vietnamese dashboard for workbook path, database path, import action, status cards, and backup history.
+- [x] Add one focused test for the UI status refresh path.
+- [x] Run `dotnet test`, start the app for a smoke check, update Harness evidence and trace.
+
+## US-031 Minimal Avalonia Showcase UI Review
+
+- Added `ReserveForce.App` as a one-window Avalonia desktop app.
+- The dashboard has Vietnamese labels, workbook/database path fields, picker buttons, async import, refresh, aggregate status cards, latest import summary, and backup history.
+- The app reuses `OfficialTemplateImportPipeline` and `BackupHistoryQuery`; no import validation logic is duplicated in UI.
+- The app auto-refreshes status at startup so an existing `data/qndb-showcase.db` is immediately visible.
+- The UI shows aggregate counts only and does not expose row-level personnel data from the official workbook.
+- Added `MainWindowViewModelTests.RefreshReadsAggregateStatusWithoutPersonnelDetails`.
+- `dotnet build ReserveForce.sln` passed.
+- `dotnet test ReserveForce.sln --no-build` passed: 61 tests.
+- Desktop smoke passed with `timeout 8s dotnet run --no-build --project src/ReserveForce.App`.
+- Visual check passed on Linux desktop: the main window rendered correctly with Vietnamese labels, status cards, latest import summary, and backup history.
+- Skipped CRUD, export, restore button, login, encryption, and packaging because the customer showcase needs the shortest clickable import/backup MVP first.
+
+## US-032 Demo Package Plan
+
+- [x] Record Harness intake and story for demo packaging.
+- [x] Add a minimal publish script for the Avalonia app.
+- [x] Add demo walkthrough documentation.
+- [x] Ignore generated local demo data.
+- [x] Run package smoke and verification.
+
+## US-032 Demo Package Review
+
+- Added `scripts/demo-package.sh` to publish `ReserveForce.App` into `dist/qndb-showcase`.
+- Added `docs/DEMO.md` and package-local `README-demo.txt` generation.
+- Added `data/` to `.gitignore` because local DBs/backups can contain imported sensitive data.
+- `scripts/demo-package.sh` passed.
+
+## US-033 Import Result Detail Plan
+
+- [x] Record Harness intake and story for import result detail.
+- [x] Add aggregate issue summary to the UI.
+- [x] Use Vietnamese labels for known quality issue codes.
+- [x] Keep row-level personnel data out of the UI.
+- [x] Add a focused view-model test.
+- [x] Run verification.
+
+## US-033 Import Result Detail Review
+
+- Added latest-batch aggregate issue summary to the Avalonia dashboard.
+- Known issue codes render as Vietnamese labels: missing CCCD, invalid CCCD, duplicate CCCD, missing full name.
+- The summary stays aggregate-only and does not display personnel row values.
+- Added view-model tests for no-issue and grouped-issue summaries.
+
+## US-034 Minimal Official Template Export Plan
+
+- [x] Record Harness intake and story for official template export.
+- [x] Add a minimal exporter that writes to a new template copy.
+- [x] Fill sheet `1.Thông tin chung` with STT, CCCD, and full name from imported personnel.
+- [x] Add UI export path and export action.
+- [x] Test output template detection and source workbook hash preservation.
+- [x] Run test, openability smoke, and verification.
+
+## US-034 Minimal Official Template Export Review
+
+- Added `OfficialTemplateExporter`.
+- Export copies the official template to a new output path, clears sheet `1.Thông tin chung` row content, and fills minimal imported fields: STT, CCCD, and full name.
+- Added UI export path, file picker, and export action.
+- Added CLI `export` command for repeatable smoke verification.
+- Added exporter test for official-template detection, hidden lookup sheet preservation, filled cells, and source workbook hash preservation.
+- Smoke import/export passed against the official workbook.
+- LibreOffice headless conversion of exported workbook passed.
+- Skipped broad field export, all-sheet export, code columns, formulas, restore UI, and encrypted package because this is the minimum customer showcase export.

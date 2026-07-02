@@ -1,0 +1,208 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:ReserveForce.App.ViewModels"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d" d:DesignWidth="1120" d:DesignHeight="720"
+        x:Class="ReserveForce.App.Views.MainWindow"
+        x:DataType="vm:MainWindowViewModel"
+        Icon="/Assets/avalonia-logo.ico"
+        Width="1120"
+        Height="720"
+        MinWidth="960"
+        MinHeight="640"
+        Title="Quản lý Quân nhân Dự bị">
+
+    <Design.DataContext>
+        <vm:MainWindowViewModel/>
+    </Design.DataContext>
+
+    <Window.Styles>
+        <Style Selector="Border.card">
+            <Setter Property="Background" Value="#FFFFFF"/>
+            <Setter Property="BorderBrush" Value="#D6DEE8"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="18"/>
+        </Style>
+        <Style Selector="TextBlock.label">
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Foreground" Value="#526070"/>
+        </Style>
+        <Style Selector="TextBlock.metric">
+            <Setter Property="FontSize" Value="28"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="#142033"/>
+        </Style>
+        <Style Selector="TextBox">
+            <Setter Property="MinHeight" Value="36"/>
+        </Style>
+        <Style Selector="Button">
+            <Setter Property="MinHeight" Value="36"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="Padding" Value="14,7"/>
+        </Style>
+    </Window.Styles>
+
+    <Panel Background="#EEF3F8">
+        <Grid Margin="24" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="18">
+            <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
+                <StackPanel>
+                    <TextBlock Text="Quản lý Quân nhân Dự bị"
+                               FontSize="26"
+                               FontWeight="SemiBold"
+                               Foreground="#142033"/>
+                    <TextBlock Text="MVP nhập template chính thức, tạo backup và xem tổng quan dữ liệu"
+                               Margin="0,4,0,0"
+                               Foreground="#526070"/>
+                </StackPanel>
+                <Button Grid.Column="1"
+                        Command="{Binding RefreshCommand}"
+                        Content="Cập nhật"
+                        VerticalAlignment="Center"/>
+            </Grid>
+
+            <Border Grid.Row="1" Classes="card">
+                <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="12">
+                    <Grid ColumnDefinitions="140,*,Auto" ColumnSpacing="10" VerticalAlignment="Center">
+                        <TextBlock Text="Tệp Excel" Classes="label" VerticalAlignment="Center"/>
+                        <TextBox Grid.Column="1" Text="{Binding WorkbookPath}"/>
+                        <Button Grid.Column="2" Content="Chọn file" Click="ChooseWorkbook_Click"/>
+                    </Grid>
+                    <Grid Grid.Row="1" ColumnDefinitions="140,*,Auto" ColumnSpacing="10" VerticalAlignment="Center">
+                        <TextBlock Text="Nơi lưu dữ liệu" Classes="label" VerticalAlignment="Center"/>
+                        <TextBox Grid.Column="1" Text="{Binding DatabasePath}"/>
+                        <Button Grid.Column="2" Content="Chọn nơi lưu" Click="ChooseDatabase_Click"/>
+                    </Grid>
+                    <Grid Grid.Row="2" ColumnDefinitions="*,Auto" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding StatusMessage}"
+                                   Foreground="#314052"
+                                   TextWrapping="Wrap"
+                                   VerticalAlignment="Center"/>
+                        <Button Grid.Column="1"
+                                Command="{Binding ImportCommand}"
+                                Content="Nhập template"
+                                Background="#1F6F5B"
+                                Foreground="White"/>
+                    </Grid>
+                    <Grid Grid.Row="3" ColumnDefinitions="140,*,Auto" ColumnSpacing="10" VerticalAlignment="Center">
+                        <TextBlock Text="File xuất" Classes="label" VerticalAlignment="Center"/>
+                        <TextBox Grid.Column="1" Text="{Binding ExportPath}"/>
+                        <Button Grid.Column="2" Content="Chọn file xuất" Click="ChooseExport_Click"/>
+                    </Grid>
+                    <Grid Grid.Row="4" ColumnDefinitions="*,Auto" VerticalAlignment="Center">
+                        <TextBlock Text="Xuất dữ liệu đã nhập ra một bản sao template chính thức."
+                                   Foreground="#526070"
+                                   TextWrapping="Wrap"
+                                   VerticalAlignment="Center"/>
+                        <Button Grid.Column="1"
+                                Command="{Binding ExportCommand}"
+                                Content="Xuất template"/>
+                    </Grid>
+                </Grid>
+            </Border>
+
+            <Grid Grid.Row="2" ColumnDefinitions="2*,*" ColumnSpacing="18">
+                <Grid RowDefinitions="Auto,*" RowSpacing="14">
+                    <UniformGrid Columns="4" Rows="1">
+                        <Border Classes="card" Margin="0,0,10,0">
+                            <StackPanel>
+                                <TextBlock Text="Hồ sơ" Classes="label"/>
+                                <TextBlock Text="{Binding PersonnelCount}" Classes="metric"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Classes="card" Margin="0,0,10,0">
+                            <StackPanel>
+                                <TextBlock Text="Lô import" Classes="label"/>
+                                <TextBlock Text="{Binding BatchCount}" Classes="metric"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Classes="card" Margin="0,0,10,0">
+                            <StackPanel>
+                                <TextBlock Text="Backup" Classes="label"/>
+                                <TextBlock Text="{Binding BackupCount}" Classes="metric"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Classes="card">
+                            <StackPanel>
+                                <TextBlock Text="Nhật ký" Classes="label"/>
+                                <TextBlock Text="{Binding AuditCount}" Classes="metric"/>
+                            </StackPanel>
+                        </Border>
+                    </UniformGrid>
+
+                    <Border Grid.Row="1" Classes="card">
+                        <StackPanel>
+                            <TextBlock Text="Lô import mới nhất"
+                                       FontSize="18"
+                                       FontWeight="SemiBold"
+                                       Foreground="#142033"/>
+                            <TextBlock Text="{Binding LatestBatch}"
+                                       Margin="0,10,0,0"
+                                       FontSize="16"
+                                       Foreground="#314052"/>
+                            <TextBlock Text="Kết quả rà soát"
+                                       Margin="0,20,0,0"
+                                       FontWeight="SemiBold"
+                                       Foreground="#142033"/>
+                            <TextBlock Text="{Binding IssueSummary}"
+                                       Margin="0,8,0,0"
+                                       TextWrapping="Wrap"
+                                       Foreground="#314052"/>
+                            <TextBlock Text="Màn hình này chỉ hiển thị số liệu tổng hợp, không hiển thị dữ liệu cá nhân từ workbook."
+                                       Margin="0,18,0,0"
+                                       TextWrapping="Wrap"
+                                       Foreground="#526070"/>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <Border Grid.Column="1" Classes="card">
+                    <Grid RowDefinitions="Auto,*" RowSpacing="12">
+                        <TextBlock Text="Backup gần đây"
+                                   FontSize="18"
+                                   FontWeight="SemiBold"
+                                   Foreground="#142033"/>
+                        <Panel Grid.Row="1">
+                            <Border IsVisible="{Binding HasNoBackups}"
+                                    Background="#F5F7FA"
+                                    BorderBrush="#D6DEE8"
+                                    BorderThickness="1"
+                                    CornerRadius="8"
+                                    Padding="18">
+                                <TextBlock Text="Chưa có backup. Backup sẽ được tạo trước mỗi lần nhập template."
+                                           TextWrapping="Wrap"
+                                           Foreground="#526070"/>
+                            </Border>
+                            <ListBox IsVisible="{Binding HasBackups}"
+                                     Background="Transparent"
+                                     ItemsSource="{Binding Backups}">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate DataType="vm:BackupListItem">
+                                        <Grid RowDefinitions="Auto,Auto,Auto" Margin="0,8">
+                                            <TextBlock Text="{Binding Type}"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="#142033"/>
+                                            <TextBlock Grid.Row="1"
+                                                       Text="{Binding FileName}"
+                                                       TextWrapping="Wrap"
+                                                       Foreground="#314052"/>
+                                            <TextBlock Grid.Row="2"
+                                                       Text="{Binding CreatedAt}"
+                                                       Foreground="#526070"/>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </Panel>
+                    </Grid>
+                </Border>
+            </Grid>
+
+            <TextBlock Grid.Row="3"
+                       Text="MVP showcase: import template chính thức, lưu SQLite cục bộ, backup trước import, ghi nhật ký."
+                       Foreground="#526070"/>
+        </Grid>
+    </Panel>
+
+</Window>

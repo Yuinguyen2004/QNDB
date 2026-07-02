@@ -26,6 +26,8 @@
     <ProjectReference Include="..\..\src\ReserveForce.Template\ReserveForce.Template.csproj" />
     <ProjectReference Include="..\..\src\ReserveForce.Data\ReserveForce.Data.csproj" />
     <ProjectReference Include="..\..\src\ReserveForce.Import\ReserveForce.Import.csproj" />
+    <ProjectReference Include="..\..\src\ReserveForce.Cli\ReserveForce.Cli.csproj" />
+    <ProjectReference Include="..\..\src\ReserveForce.App\ReserveForce.App.csproj" />
   </ItemGroup>
 
 </Project>
