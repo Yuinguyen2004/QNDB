@@ -30,6 +30,8 @@ Smoke CLI:
   dotnet ReserveForce.Cli.dll backups --database data/qndb-showcase.db
   dotnet ReserveForce.Cli.dll restore --database data/qndb-showcase.db --backup-id <id> --confirm
 
+Dòng backups hợp lệ sẽ kết thúc bằng OK. HASH_MISMATCH nghĩa là file backup không còn khớp mã kiểm tra đã lưu.
+
 Lưu ý: màn hình demo chỉ hiển thị số liệu tổng hợp, không hiển thị dữ liệu cá nhân từng dòng.
 TXT
 

@@ -1,5 +1,19 @@
 # Todo
 
+## US-041 Demo Package Integrity Smoke Plan
+
+- [x] Record Harness intake and story for demo package integrity smoke.
+- [x] Update demo docs and packaged README with expected `OK` / `HASH_MISMATCH` integrity output.
+- [x] Verify package build and packaged CLI `backups` output contains `OK`.
+- [x] Run Harness story verify, trace, and commit.
+
+## US-041 Demo Package Integrity Smoke Review
+
+- Updated demo docs and packaged README with expected backup integrity tokens.
+- `scripts/demo-package.sh` passed.
+- Packaged CLI smoke proved `backups` output contains `| OK`.
+- `dotnet test ReserveForce.sln` passed: 71 tests.
+
 ## US-040 CLI Backup Integrity Plan
 
 - [x] Record Harness intake and story for CLI backup integrity.

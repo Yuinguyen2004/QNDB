@@ -31,4 +31,6 @@ dotnet run --project src/ReserveForce.Cli -- backups --database data/qndb-showca
 dotnet run --project src/ReserveForce.Cli -- restore --database data/qndb-showcase.db --backup-id <id> --confirm
 ```
 
+The `backups` output should end each valid backup row with `OK`. `HASH_MISMATCH` means the backup file no longer matches its stored hash.
+
 The demo UI intentionally shows aggregate status only, not row-level personnel data from the official workbook.
