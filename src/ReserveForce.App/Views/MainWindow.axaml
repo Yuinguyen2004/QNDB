@@ -162,14 +162,15 @@
                         </Border>
 
                         <Border Grid.Row="1" Classes="card">
-                            <Grid RowDefinitions="Auto,*" RowSpacing="10">
+                            <Grid RowDefinitions="Auto,*,Auto" RowSpacing="10">
                                 <TextBlock Text="Danh sách quân nhân"
                                            FontSize="18"
                                            FontWeight="SemiBold"
                                            Foreground="#142033"/>
                                 <ListBox Grid.Row="1"
                                          Background="Transparent"
-                                         ItemsSource="{Binding People}">
+                                         ItemsSource="{Binding People}"
+                                         SelectedItem="{Binding SelectedPerson}">
                                     <ListBox.ItemTemplate>
                                         <DataTemplate DataType="vm:PersonnelPreviewItem">
                                             <Grid ColumnDefinitions="2*,*,Auto" ColumnSpacing="12" Margin="0,6">
@@ -185,6 +186,28 @@
                                         </DataTemplate>
                                     </ListBox.ItemTemplate>
                                 </ListBox>
+                                <Border Grid.Row="2"
+                                        Background="#F5F7FA"
+                                        BorderBrush="#D6DEE8"
+                                        BorderThickness="1"
+                                        CornerRadius="8"
+                                        Padding="12">
+                                    <Grid RowDefinitions="Auto,Auto,Auto" RowSpacing="6">
+                                        <TextBlock Text="Hồ sơ đã chọn"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="#142033"/>
+                                        <Grid Grid.Row="1" ColumnDefinitions="*,*,Auto" ColumnSpacing="12">
+                                            <TextBlock Text="{Binding SelectedPerson.FullName, FallbackValue='Chưa chọn'}"
+                                                       Foreground="#142033"/>
+                                            <TextBlock Grid.Column="1"
+                                                       Text="{Binding SelectedPerson.MaskedCitizenId}"
+                                                       Foreground="#314052"/>
+                                            <TextBlock Grid.Column="2"
+                                                       Text="{Binding SelectedPerson.CreatedAt}"
+                                                       Foreground="#526070"/>
+                                        </Grid>
+                                    </Grid>
+                                </Border>
                             </Grid>
                         </Border>
                     </Grid>

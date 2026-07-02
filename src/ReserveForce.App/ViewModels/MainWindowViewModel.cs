@@ -72,6 +72,9 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty]
     private string restorePreflightStatus = "Chọn một backup để kiểm tra restore.";
 
+    [ObservableProperty]
+    private PersonnelPreviewItem? selectedPerson;
+
     public ObservableCollection<BackupListItem> Backups { get; } = [];
     public ObservableCollection<PersonnelPreviewItem> People { get; } = [];
 

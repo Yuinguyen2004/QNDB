@@ -1,5 +1,21 @@
 # Todo
 
+## US-044 Personnel Detail Read-Only View Plan
+
+- [x] Record Harness intake and story for personnel detail read-only view.
+- [x] Bind personnel list selection in Avalonia.
+- [x] Show selected person read-only details with masked CCCD.
+- [x] Add focused ViewModel test.
+- [x] Verify with `dotnet test ReserveForce.sln`, app smoke, Harness story verify, trace, and commit.
+
+## US-044 Personnel Detail Read-Only View Review
+
+- Avalonia personnel list selection now updates a read-only detail panel.
+- Detail panel shows only full name, masked CCCD, and created date.
+- `dotnet test ReserveForce.sln` passed: 74 tests.
+- Avalonia launch smoke stayed running until timeout with no stderr.
+- Harness story verify US-044 passed.
+
 ## US-043 Personnel List Read-Only UI Plan
 
 - [x] Record Harness intake and story for personnel read-only listing.

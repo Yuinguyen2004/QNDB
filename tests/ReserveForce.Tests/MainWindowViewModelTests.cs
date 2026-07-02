@@ -89,6 +89,31 @@ public sealed class MainWindowViewModelTests
     }
 
     [Fact]
+    public async Task SelectedPersonExposesReadOnlyMaskedDetail()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync();
+        database.Context.QuanNhan.Add(new QuanNhan
+        {
+            FullName = "SELECTED PERSON",
+            FullNameNormalized = "SELECTED PERSON",
+            CitizenIdNormalized = "123456789999",
+            CreatedAt = new DateTimeOffset(2026, 2, 3, 0, 0, 0, TimeSpan.Zero)
+        });
+        await database.Context.SaveChangesAsync();
+        var viewModel = new MainWindowViewModel
+        {
+            DatabasePath = database.Path
+        };
+
+        await viewModel.RefreshAsync();
+        viewModel.SelectedPerson = viewModel.People.Single();
+
+        Assert.Equal("SELECTED PERSON", viewModel.SelectedPerson.FullName);
+        Assert.Equal("****9999", viewModel.SelectedPerson.MaskedCitizenId);
+        Assert.Equal("2026-02-03", viewModel.SelectedPerson.CreatedAt);
+    }
+
+    [Fact]
     public async Task RefreshShowsAggregateIssueSummary()
     {
         await using var database = await SqliteTestDatabase.CreateAsync();
