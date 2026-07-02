@@ -1,5 +1,21 @@
 # Todo
 
+## US-037 Backup Restore Demo Polish Plan
+
+- [x] Commit US-036 manual backup/restore UI checkpoint.
+- [x] Record Harness intake and story for backup/restore demo polish.
+- [x] Add guarded CLI `backup` and `restore --confirm` smoke commands using existing services.
+- [x] Update demo package README and `docs/DEMO.md`.
+- [x] Add focused CLI tests.
+- [x] Verify with `dotnet test ReserveForce.sln`, demo package smoke, Harness story verify, and trace.
+
+## US-037 Backup Restore Demo Polish Review
+
+- Added aggregate-only CLI `backup` and confirmed `restore` commands for demo smoke use.
+- Updated demo package to include `ReserveForce.Cli.dll` because the packaged README references CLI smoke commands.
+- `dotnet test ReserveForce.sln` passed: 69 tests.
+- `scripts/demo-package.sh` passed and packaged CLI backup/list smoke passed against a temp database.
+
 ## US-036 Manual Backup Restore UI Plan
 
 - [x] Record Harness intake and story for manual backup/restore UI.

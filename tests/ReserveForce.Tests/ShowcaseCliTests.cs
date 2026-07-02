@@ -34,4 +34,113 @@ public sealed class ShowcaseCliTests
             Console.SetOut(originalOut);
         }
     }
+
+    [Fact]
+    public async Task BackupCommandCreatesManualBackup()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync();
+        var backupDirectory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        var originalOut = Console.Out;
+        await using var writer = new StringWriter();
+        Console.SetOut(writer);
+
+        try
+        {
+            var exitCode = await ShowcaseCli.RunAsync([
+                "backup",
+                "--database", database.Path,
+                "--backup-dir", backupDirectory
+            ]);
+
+            Assert.Equal(0, exitCode);
+            Assert.Contains("Đã tạo backup thủ công.", writer.ToString());
+            var backup = Assert.Single(database.Context.ImportBackups);
+            Assert.Equal("MANUAL", backup.BackupType);
+            Assert.True(File.Exists(backup.BackupPath));
+        }
+        finally
+        {
+            Console.SetOut(originalOut);
+            if (Directory.Exists(backupDirectory))
+            {
+                Directory.Delete(backupDirectory, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task RestoreCommandRequiresExplicitConfirm()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync();
+        var originalError = Console.Error;
+        await using var writer = new StringWriter();
+        Console.SetError(writer);
+
+        try
+        {
+            var exitCode = await ShowcaseCli.RunAsync([
+                "restore",
+                "--database", database.Path,
+                "--backup-id", "backup-id"
+            ]);
+
+            Assert.Equal(2, exitCode);
+            Assert.Contains("--confirm", writer.ToString());
+        }
+        finally
+        {
+            Console.SetError(originalError);
+        }
+    }
+
+    [Fact]
+    public async Task RestoreCommandRestoresWhenConfirmed()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync();
+        var backupDirectory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        database.Context.QuanNhan.Add(Person("ORIGINAL"));
+        await database.Context.SaveChangesAsync();
+        await ShowcaseCli.RunAsync(["backup", "--database", database.Path, "--backup-dir", backupDirectory]);
+        var backup = database.Context.ImportBackups.Single();
+
+        database.Context.QuanNhan.RemoveRange(database.Context.QuanNhan);
+        database.Context.QuanNhan.Add(Person("CHANGED"));
+        await database.Context.SaveChangesAsync();
+        var originalOut = Console.Out;
+        await using var writer = new StringWriter();
+        Console.SetOut(writer);
+
+        try
+        {
+            var exitCode = await ShowcaseCli.RunAsync([
+                "restore",
+                "--database", database.Path,
+                "--backup-dir", backupDirectory,
+                "--backup-id", backup.Id,
+                "--confirm"
+            ]);
+
+            database.Context.ChangeTracker.Clear();
+            Assert.Equal(0, exitCode);
+            Assert.Contains("Đã phục hồi database từ backup.", writer.ToString());
+            Assert.Equal("ORIGINAL", database.Context.QuanNhan.Single().FullName);
+        }
+        finally
+        {
+            Console.SetOut(originalOut);
+            if (Directory.Exists(backupDirectory))
+            {
+                Directory.Delete(backupDirectory, recursive: true);
+            }
+        }
+    }
+
+    private static QuanNhan Person(string fullName)
+    {
+        return new QuanNhan
+        {
+            FullName = fullName,
+            FullNameNormalized = fullName
+        };
+    }
 }

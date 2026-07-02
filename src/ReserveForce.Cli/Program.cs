@@ -32,6 +32,10 @@ public static class ShowcaseCli
             case "backups":
                 await PrintBackupsAsync(dbContext, cancellationToken);
                 return 0;
+            case "backup":
+                return await BackupAsync(dbContext, options, databasePath, cancellationToken);
+            case "restore":
+                return await RestoreAsync(dbContext, options, databasePath, cancellationToken);
             case "export":
                 return await ExportAsync(dbContext, options, cancellationToken);
             default:
@@ -39,6 +43,52 @@ public static class ShowcaseCli
                 PrintHelp();
                 return 2;
         }
+    }
+
+    private static async Task<int> BackupAsync(
+        ReserveForceDbContext dbContext,
+        IReadOnlyDictionary<string, string> options,
+        string databasePath,
+        CancellationToken cancellationToken)
+    {
+        var backupDirectory = options.GetValueOrDefault("--backup-dir", Path.Combine(Path.GetDirectoryName(databasePath)!, "backups"));
+        var backup = await new ManualBackupService(dbContext, backupDirectory).CreateAsync(cancellationToken);
+
+        Console.WriteLine("Đã tạo backup thủ công.");
+        Console.WriteLine($"Backup: {backup.BackupFileName}");
+        Console.WriteLine($"Backup ID: {backup.Id}");
+        return 0;
+    }
+
+    private static async Task<int> RestoreAsync(
+        ReserveForceDbContext dbContext,
+        IReadOnlyDictionary<string, string> options,
+        string databasePath,
+        CancellationToken cancellationToken)
+    {
+        if (!options.TryGetValue("--backup-id", out var backupId) || string.IsNullOrWhiteSpace(backupId))
+        {
+            Console.Error.WriteLine("Thiếu --backup-id <id-backup>.");
+            return 2;
+        }
+
+        if (!options.ContainsKey("--confirm"))
+        {
+            Console.Error.WriteLine("Restore cần --confirm để xác nhận thao tác ghi đè database.");
+            return 2;
+        }
+
+        var backupDirectory = options.GetValueOrDefault("--backup-dir", Path.Combine(Path.GetDirectoryName(databasePath)!, "backups"));
+        var result = await new BackupRestoreService(dbContext, backupDirectory).RestoreAsync(backupId, cancellationToken);
+        if (!result.Restored)
+        {
+            Console.Error.WriteLine($"Không thể phục hồi: {result.Status}");
+            return 1;
+        }
+
+        Console.WriteLine("Đã phục hồi database từ backup.");
+        Console.WriteLine($"Before-restore backup ID: {result.BeforeRestoreBackupId}");
+        return 0;
     }
 
     private static async Task<int> ExportAsync(
@@ -192,6 +242,8 @@ public static class ShowcaseCli
         Console.WriteLine("Quản lý Quân nhân Dự bị - MVP");
         Console.WriteLine("Lệnh:");
         Console.WriteLine("  import --workbook <file.xlsx> [--database data/qndb-showcase.db] [--backup-dir data/backups]");
+        Console.WriteLine("  backup [--database data/qndb-showcase.db] [--backup-dir data/backups]");
+        Console.WriteLine("  restore --backup-id <id> --confirm [--database data/qndb-showcase.db] [--backup-dir data/backups]");
         Console.WriteLine("  export --template <template.xlsx> --output <output.xlsx> [--database data/qndb-showcase.db]");
         Console.WriteLine("  status [--database data/qndb-showcase.db]");
         Console.WriteLine("  backups [--database data/qndb-showcase.db]");
