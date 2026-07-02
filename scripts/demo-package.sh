@@ -30,12 +30,14 @@ Quản lý Quân nhân Dự bị - MVP demo
 Smoke CLI:
   dotnet ReserveForce.Cli.dll import --workbook <file.xlsx> --database data/qndb-showcase.db
   dotnet ReserveForce.Cli.dll people --database data/qndb-showcase.db
+  dotnet ReserveForce.Cli.dll people --database data/qndb-showcase.db --limit 1
   dotnet ReserveForce.Cli.dll people --database data/qndb-showcase.db --search missing
   dotnet ReserveForce.Cli.dll backup --database data/qndb-showcase.db
   dotnet ReserveForce.Cli.dll backups --database data/qndb-showcase.db
   dotnet ReserveForce.Cli.dll restore --database data/qndb-showcase.db --backup-id <id> --confirm
 
 Dòng people chỉ hiển thị họ tên, CCCD đã che và ngày tạo.
+Thêm --limit <1-50> để giảm số dòng xem trước; mặc định là 50.
 Khi không có hồ sơ phù hợp, people sẽ in "Không có hồ sơ phù hợp.".
 Dòng backups hợp lệ sẽ kết thúc bằng OK. HASH_MISMATCH nghĩa là file backup không còn khớp mã kiểm tra đã lưu.
 
@@ -54,6 +56,7 @@ Artifacts:
 Smoke commands:
 - dotnet ReserveForce.Cli.dll import --workbook <file.xlsx> --database data/qndb-showcase.db
 - dotnet ReserveForce.Cli.dll people --database data/qndb-showcase.db
+- dotnet ReserveForce.Cli.dll people --database data/qndb-showcase.db --limit 1
 - dotnet ReserveForce.Cli.dll people --database data/qndb-showcase.db --search missing
 - dotnet ReserveForce.Cli.dll backup --database data/qndb-showcase.db
 - dotnet ReserveForce.Cli.dll backups --database data/qndb-showcase.db

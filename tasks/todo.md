@@ -1,5 +1,21 @@
 # Todo
 
+## US-051 Demo Package CLI Limit Refresh Plan
+
+- [x] Record Harness intake and story for CLI limit demo refresh.
+- [x] Update demo docs and packaged README for `people --limit`.
+- [x] Update manifest smoke commands for `people --limit`.
+- [x] Verify package build and packaged CLI `people --search 1797 --limit 1` smoke.
+- [x] Run Harness story verify, trace, and commit.
+
+## US-051 Demo Package CLI Limit Refresh Review
+
+- Demo docs and packaged README now include `people --limit 1`.
+- Manifest includes the CLI limit smoke command.
+- `scripts/demo-package.sh` passed.
+- Packaged CLI `people --search 1797 --limit 1` smoke printed masked CCCD output and no 12-digit CCCD pattern.
+- Harness story verify US-051 passed.
+
 ## US-050 CLI People Limit Plan
 
 - [x] Record Harness intake and story for CLI people limit.
