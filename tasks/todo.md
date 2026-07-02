@@ -1,5 +1,21 @@
 # Todo
 
+## US-046 Demo Package Personnel Preview Refresh Plan
+
+- [x] Record Harness intake and story for demo package personnel preview refresh.
+- [x] Update demo docs and packaged README for personnel list/search UI.
+- [x] Add packaged CLI `people` smoke guidance to README and manifest.
+- [x] Verify package build and packaged CLI `people` output is privacy-conscious.
+- [x] Run Harness story verify, trace, and commit.
+
+## US-046 Demo Package Personnel Preview Refresh Review
+
+- Demo docs and packaged README now mention personnel list, selected detail, and name/last-4 CCCD search.
+- Manifest includes packaged CLI `import` and `people` smoke commands plus the expected masked CCCD token.
+- `scripts/demo-package.sh` passed.
+- Packaged CLI import plus `people` smoke passed with masked CCCD output and no 12-digit CCCD pattern.
+- Harness story verify US-046 passed.
+
 ## US-045 Personnel Name And Last-4 Search Plan
 
 - [x] Record Harness intake and story for personnel search.
