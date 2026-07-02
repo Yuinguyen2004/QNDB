@@ -201,6 +201,7 @@ public sealed class ShowcaseCliTests
             var output = writer.ToString();
 
             Assert.Equal(0, exitCode);
+            Assert.Contains("Hiển thị 1 hồ sơ.", output);
             Assert.Contains("ALPHA ONE | ****0001 |", output);
             Assert.DoesNotContain("ALPHA TWO", output);
             Assert.DoesNotContain("123456780001", output);

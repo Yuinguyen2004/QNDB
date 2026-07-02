@@ -249,6 +249,7 @@ public static class ShowcaseCli
             return 0;
         }
 
+        Console.WriteLine($"Hiển thị {people.Count} hồ sơ.");
         foreach (var person in people)
         {
             Console.WriteLine($"{person.FullName} | {person.MaskedCitizenId} | {person.CreatedAt}");

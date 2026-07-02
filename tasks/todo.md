@@ -1,5 +1,20 @@
 # Todo
 
+## US-052 CLI People Count Header Plan
+
+- [x] Record Harness intake and story for CLI people count header.
+- [x] Print shown personnel count for non-empty `people` output.
+- [x] Add focused CLI test for the count line with `--limit`.
+- [x] Verify with `dotnet test ReserveForce.sln`, Harness story verify, trace, and commit.
+
+## US-052 CLI People Count Header Review
+
+- CLI `people` now prints `Hiển thị <n> hồ sơ.` for non-empty output.
+- The count reflects shown rows after search and limit.
+- Empty output remains `Không có hồ sơ phù hợp.`.
+- `dotnet test ReserveForce.sln` passed: 82 tests.
+- Harness story verify US-052 passed.
+
 ## US-051 Demo Package CLI Limit Refresh Plan
 
 - [x] Record Harness intake and story for CLI limit demo refresh.
