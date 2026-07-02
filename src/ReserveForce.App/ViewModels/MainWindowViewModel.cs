@@ -26,6 +26,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ImportCommand))]
     [NotifyCanExecuteChangedFor(nameof(RefreshCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CreateManualBackupCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RestoreSelectedBackupCommand))]
     private bool isBusy;
 
     [ObservableProperty]
@@ -51,6 +53,21 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
     [ObservableProperty]
     private bool hasNoBackups = true;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RestoreSelectedBackupCommand))]
+    private BackupListItem? selectedBackup;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RestoreSelectedBackupCommand))]
+    private bool restoreConfirmed;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RestoreSelectedBackupCommand))]
+    private bool selectedBackupCanRestore;
+
+    [ObservableProperty]
+    private string restorePreflightStatus = "Chọn một backup để kiểm tra restore.";
 
     public ObservableCollection<BackupListItem> Backups { get; } = [];
 
@@ -116,6 +133,62 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         }
     }
 
+    [RelayCommand(CanExecute = nameof(CanCreateManualBackup))]
+    public async Task CreateManualBackupAsync()
+    {
+        IsBusy = true;
+        StatusMessage = "Đang tạo backup thủ công...";
+
+        try
+        {
+            await using var dbContext = CreateDbContext();
+            await dbContext.Database.EnsureCreatedAsync();
+            var backup = await new ManualBackupService(dbContext, BackupDirectory()).CreateAsync();
+            await RefreshAsync();
+            StatusMessage = $"Đã tạo backup thủ công: {backup.BackupFileName}.";
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Không tạo được backup: {ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanRestoreSelectedBackup))]
+    public async Task RestoreSelectedBackupAsync()
+    {
+        if (SelectedBackup is null)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        StatusMessage = "Đang phục hồi từ backup...";
+
+        try
+        {
+            await using var dbContext = CreateDbContext();
+            await dbContext.Database.EnsureCreatedAsync();
+            var result = await new BackupRestoreService(dbContext, BackupDirectory()).RestoreAsync(SelectedBackup.Id);
+            RestoreConfirmed = false;
+            await RefreshAsync();
+            StatusMessage = result.Restored
+                ? "Đã phục hồi database từ backup."
+                : $"Không thể phục hồi: {LabelBackupStatus(result.Status)}.";
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Không phục hồi được backup: {ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
     [RelayCommand(CanExecute = nameof(CanRefresh))]
     public async Task RefreshAsync()
     {
@@ -142,12 +215,16 @@ public sealed partial class MainWindowViewModel : ViewModelBase
                 : await BuildIssueSummaryAsync(dbContext, latest.Id);
 
             Backups.Clear();
+            var verifier = new BackupIntegrityVerifier(dbContext);
             foreach (var backup in await new BackupHistoryQuery(dbContext).ListNewestFirstAsync(limit: 8))
             {
+                var integrity = await verifier.CheckAsync(backup.Id);
                 Backups.Add(new BackupListItem(
+                    backup.Id,
                     backup.BackupType,
                     backup.BackupFileName,
-                    backup.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")));
+                    backup.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm"),
+                    LabelBackupStatus(integrity.Status)));
             }
             HasBackups = Backups.Count > 0;
             HasNoBackups = !HasBackups;
@@ -164,6 +241,45 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         }
     }
 
+    partial void OnSelectedBackupChanged(BackupListItem? value)
+    {
+        RestoreConfirmed = false;
+        _ = CheckSelectedBackupPreflightAsync(value);
+    }
+
+    private async Task CheckSelectedBackupPreflightAsync(BackupListItem? backup)
+    {
+        SelectedBackupCanRestore = false;
+        RestorePreflightStatus = backup is null
+            ? "Chọn một backup để kiểm tra restore."
+            : "Đang kiểm tra backup...";
+
+        if (backup is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await using var dbContext = CreateDbContext();
+            await dbContext.Database.EnsureCreatedAsync();
+            var result = await new BackupRestorePreflight(dbContext).CheckAsync(backup.Id);
+            if (SelectedBackup?.Id != backup.Id)
+            {
+                return;
+            }
+
+            SelectedBackupCanRestore = result.CanRestore;
+            RestorePreflightStatus = result.CanRestore
+                ? "Backup đạt kiểm tra restore."
+                : $"Không thể restore: {LabelBackupStatus(result.Status)}.";
+        }
+        catch (Exception ex)
+        {
+            RestorePreflightStatus = $"Không kiểm tra được backup: {ex.Message}";
+        }
+    }
+
     private bool CanImport()
     {
         return !IsBusy && !string.IsNullOrWhiteSpace(WorkbookPath) && !string.IsNullOrWhiteSpace(DatabasePath);
@@ -174,12 +290,22 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         return !IsBusy && !string.IsNullOrWhiteSpace(DatabasePath);
     }
 
+    private bool CanCreateManualBackup()
+    {
+        return !IsBusy && !string.IsNullOrWhiteSpace(DatabasePath);
+    }
+
     private bool CanExport()
     {
         return !IsBusy &&
                !string.IsNullOrWhiteSpace(WorkbookPath) &&
                !string.IsNullOrWhiteSpace(DatabasePath) &&
                !string.IsNullOrWhiteSpace(ExportPath);
+    }
+
+    private bool CanRestoreSelectedBackup()
+    {
+        return !IsBusy && SelectedBackup is not null && SelectedBackupCanRestore && RestoreConfirmed;
     }
 
     private static async Task<string> BuildIssueSummaryAsync(ReserveForceDbContext dbContext, string importBatchId)
@@ -210,6 +336,24 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         };
     }
 
+    private static string LabelBackupStatus(string status)
+    {
+        return status switch
+        {
+            "OK" => "Toàn vẹn",
+            "MISSING_FILE" => "Thiếu file",
+            "HASH_MISMATCH" => "Sai mã kiểm tra",
+            "INVALID_SQLITE" => "Không phải SQLite hợp lệ",
+            "RESTORED" => "Đã phục hồi",
+            _ => status
+        };
+    }
+
+    private string BackupDirectory()
+    {
+        return Path.Combine(Path.GetDirectoryName(Path.GetFullPath(DatabasePath))!, "backups");
+    }
+
     private ReserveForceDbContext CreateDbContext()
     {
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(DatabasePath))!);
@@ -220,4 +364,4 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     }
 }
 
-public sealed record BackupListItem(string Type, string FileName, string CreatedAt);
+public sealed record BackupListItem(string Id, string Type, string FileName, string CreatedAt, string IntegrityStatus);

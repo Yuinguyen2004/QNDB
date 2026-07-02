@@ -1,5 +1,21 @@
 # Todo
 
+## US-036 Manual Backup Restore UI Plan
+
+- [x] Record Harness intake and story for manual backup/restore UI.
+- [x] Add Avalonia ViewModel manual backup action using `ManualBackupService`.
+- [x] Show recent backup integrity using `BackupIntegrityVerifier`.
+- [x] Add restore action gated by selected-backup preflight and explicit confirmation.
+- [x] Add focused tests for backup creation, integrity display, restore gating, and confirmed restore.
+- [x] Verify with `dotnet test ReserveForce.sln`, app smoke, Harness story verify, and trace.
+
+## US-036 Manual Backup Restore UI Review
+
+- Added manual backup, integrity display, selected-backup preflight, explicit restore confirmation, and guarded restore to the existing Avalonia MVP surface.
+- Reused `ManualBackupService`, `BackupIntegrityVerifier`, `BackupRestorePreflight`, and `BackupRestoreService`; no new backup/restore domain code was added.
+- `dotnet test ReserveForce.sln` passed: 66 tests.
+- Avalonia launch smoke passed: app stayed running until the 8s timeout with no stderr.
+
 - [x] Record Harness intake for official Excel template analysis.
 - [x] Inspect `QNDB_đợt_2_final.xlsx` without modifying it.
 - [x] Extract sheet structure, dimensions, merged headers, hidden sheets/columns, validations, formulas, and print/template features.

@@ -1,5 +1,6 @@
 using ReserveForce.App.ViewModels;
 using ReserveForce.Data;
+using ReserveForce.Import;
 
 namespace ReserveForce.Tests;
 
@@ -54,6 +55,7 @@ public sealed class MainWindowViewModelTests
         Assert.Single(viewModel.Backups);
         Assert.True(viewModel.HasBackups);
         Assert.False(viewModel.HasNoBackups);
+        Assert.Equal("Sai mã kiểm tra", viewModel.Backups.Single().IntegrityStatus);
     }
 
     [Fact]
@@ -91,5 +93,101 @@ public sealed class MainWindowViewModelTests
 
         Assert.Contains("Thiếu CCCD: 1", viewModel.IssueSummary);
         Assert.Contains("CCCD sai định dạng: 1", viewModel.IssueSummary);
+    }
+
+    [Fact]
+    public async Task CreateManualBackupCreatesRefreshesAndShowsValidIntegrity()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync();
+        var viewModel = new MainWindowViewModel
+        {
+            DatabasePath = database.Path
+        };
+
+        await viewModel.CreateManualBackupAsync();
+
+        Assert.StartsWith("Đã tạo backup thủ công: ", viewModel.StatusMessage);
+        Assert.Single(viewModel.Backups);
+        Assert.Equal("MANUAL", viewModel.Backups.Single().Type);
+        Assert.Equal("Toàn vẹn", viewModel.Backups.Single().IntegrityStatus);
+        Assert.True(File.Exists(Path.Combine(Path.GetDirectoryName(database.Path)!, "backups", viewModel.Backups.Single().FileName)));
+    }
+
+    [Fact]
+    public async Task RestoreRequiresValidPreflightAndExplicitConfirmation()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync();
+        var backup = new ImportBackup
+        {
+            BackupFileName = "broken.rfbackup",
+            BackupPath = database.Path,
+            BackupFileHash = "wrong",
+            BackupType = "MANUAL"
+        };
+        database.Context.ImportBackups.Add(backup);
+        await database.Context.SaveChangesAsync();
+        var viewModel = new MainWindowViewModel
+        {
+            DatabasePath = database.Path
+        };
+
+        await viewModel.RefreshAsync();
+        viewModel.SelectedBackup = viewModel.Backups.Single();
+        await WaitForPreflightAsync(viewModel);
+        viewModel.RestoreConfirmed = true;
+
+        Assert.False(viewModel.SelectedBackupCanRestore);
+        Assert.False(viewModel.RestoreSelectedBackupCommand.CanExecute(null));
+        Assert.Contains("Sai mã kiểm tra", viewModel.RestorePreflightStatus);
+    }
+
+    [Fact]
+    public async Task ConfirmedRestoreRestoresSelectedBackup()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync();
+        database.Context.QuanNhan.Add(Person("ORIGINAL"));
+        await database.Context.SaveChangesAsync();
+        var backup = await new ManualBackupService(database.Context, Path.Combine(Path.GetDirectoryName(database.Path)!, "backups"))
+            .CreateAsync();
+
+        database.Context.QuanNhan.RemoveRange(database.Context.QuanNhan);
+        database.Context.QuanNhan.Add(Person("CHANGED"));
+        await database.Context.SaveChangesAsync();
+
+        var viewModel = new MainWindowViewModel
+        {
+            DatabasePath = database.Path
+        };
+        await viewModel.RefreshAsync();
+        viewModel.SelectedBackup = viewModel.Backups.Single(item => item.Id == backup.Id);
+        await WaitForPreflightAsync(viewModel);
+
+        Assert.True(viewModel.SelectedBackupCanRestore);
+        Assert.False(viewModel.RestoreSelectedBackupCommand.CanExecute(null));
+
+        viewModel.RestoreConfirmed = true;
+        Assert.True(viewModel.RestoreSelectedBackupCommand.CanExecute(null));
+        await viewModel.RestoreSelectedBackupAsync();
+
+        database.Context.ChangeTracker.Clear();
+        Assert.Equal("Đã phục hồi database từ backup.", viewModel.StatusMessage);
+        Assert.Equal("ORIGINAL", database.Context.QuanNhan.Single().FullName);
+    }
+
+    private static async Task WaitForPreflightAsync(MainWindowViewModel viewModel)
+    {
+        for (var i = 0; i < 50 && viewModel.RestorePreflightStatus == "Đang kiểm tra backup..."; i++)
+        {
+            await Task.Delay(20);
+        }
+    }
+
+    private static QuanNhan Person(string fullName)
+    {
+        return new QuanNhan
+        {
+            FullName = fullName,
+            FullNameNormalized = fullName
+        };
     }
 }
