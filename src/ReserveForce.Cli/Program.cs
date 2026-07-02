@@ -181,6 +181,11 @@ public static class ShowcaseCli
         var latestBackup = (await new BackupHistoryQuery(dbContext)
             .ListNewestFirstAsync(limit: 1, cancellationToken: cancellationToken))
             .FirstOrDefault();
+        var latestRestore = (await dbContext.AuditLogs
+            .Where(item => item.Action == "RESTORE_COMPLETED")
+            .ToListAsync(cancellationToken))
+            .OrderByDescending(item => item.CreatedAt)
+            .FirstOrDefault();
 
         Console.WriteLine("Tổng quan MVP");
         Console.WriteLine($"Database: {databasePath}");
@@ -197,6 +202,11 @@ public static class ShowcaseCli
         if (latestBackup is not null)
         {
             Console.WriteLine($"Backup mới nhất: {latestBackup.BackupType} - {latestBackup.BackupFileName}");
+        }
+
+        if (latestRestore is not null)
+        {
+            Console.WriteLine($"Phục hồi mới nhất: {latestRestore.Summary}");
         }
     }
 

@@ -149,6 +149,14 @@
                                        Margin="0,8,0,0"
                                        TextWrapping="Wrap"
                                        Foreground="#314052"/>
+                            <TextBlock Text="Lần phục hồi mới nhất"
+                                       Margin="0,20,0,0"
+                                       FontWeight="SemiBold"
+                                       Foreground="#142033"/>
+                            <TextBlock Text="{Binding LatestRestore}"
+                                       Margin="0,8,0,0"
+                                       TextWrapping="Wrap"
+                                       Foreground="#314052"/>
                             <TextBlock Text="Màn hình này chỉ hiển thị số liệu tổng hợp, không hiển thị dữ liệu cá nhân từ workbook."
                                        Margin="0,18,0,0"
                                        TextWrapping="Wrap"

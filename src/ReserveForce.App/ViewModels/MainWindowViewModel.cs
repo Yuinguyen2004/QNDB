@@ -49,6 +49,9 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     private string issueSummary = "Chưa có kết quả rà soát.";
 
     [ObservableProperty]
+    private string latestRestore = "Chưa có lần phục hồi nào.";
+
+    [ObservableProperty]
     private bool hasBackups;
 
     [ObservableProperty]
@@ -213,6 +216,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
             IssueSummary = latest is null
                 ? "Chưa có kết quả rà soát."
                 : await BuildIssueSummaryAsync(dbContext, latest.Id);
+            LatestRestore = await BuildLatestRestoreAsync(dbContext);
 
             Backups.Clear();
             var verifier = new BackupIntegrityVerifier(dbContext);
@@ -322,6 +326,19 @@ public sealed partial class MainWindowViewModel : ViewModelBase
             .GroupBy(issue => issue.IssueCode)
             .OrderBy(group => group.Key)
             .Select(group => $"{Label(group.Key)}: {group.Count()}"));
+    }
+
+    private static async Task<string> BuildLatestRestoreAsync(ReserveForceDbContext dbContext)
+    {
+        var restore = (await dbContext.AuditLogs
+            .Where(item => item.Action == "RESTORE_COMPLETED")
+            .ToListAsync())
+            .OrderByDescending(item => item.CreatedAt)
+            .FirstOrDefault();
+
+        return restore is null
+            ? "Chưa có lần phục hồi nào."
+            : $"{restore.CreatedAt.ToLocalTime():yyyy-MM-dd HH:mm}: {restore.Summary}";
     }
 
     private static string Label(string issueCode)

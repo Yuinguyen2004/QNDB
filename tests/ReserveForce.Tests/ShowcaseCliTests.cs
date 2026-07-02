@@ -15,6 +15,13 @@ public sealed class ShowcaseCliTests
             SuccessRows = 1,
             StartedAt = DateTimeOffset.UtcNow
         });
+        database.Context.AuditLogs.Add(new AuditLog
+        {
+            Action = "RESTORE_COMPLETED",
+            EntityType = "import_backup",
+            EntityId = "backup-id",
+            Summary = "Restored database from backup demo.rfbackup."
+        });
         await database.Context.SaveChangesAsync();
 
         var originalOut = Console.Out;
@@ -28,6 +35,7 @@ public sealed class ShowcaseCliTests
             Assert.Equal(0, exitCode);
             Assert.Contains("Tổng quan MVP", writer.ToString());
             Assert.Contains("Lô mới nhất: IMPORTED", writer.ToString());
+            Assert.Contains("Phục hồi mới nhất: Restored database from backup demo.rfbackup.", writer.ToString());
         }
         finally
         {

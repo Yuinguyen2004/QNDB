@@ -1,5 +1,20 @@
 # Todo
 
+## US-039 Restore Audit Status Plan
+
+- [x] Record Harness intake and story for latest restore audit status.
+- [x] Show latest restore audit summary in Avalonia refresh.
+- [x] Print latest restore audit summary in CLI `status`.
+- [x] Add focused UI and CLI tests.
+- [x] Verify with `dotnet test ReserveForce.sln`, Harness story verify, trace, and commit.
+
+## US-039 Restore Audit Status Review
+
+- UI now shows latest `RESTORE_COMPLETED` audit summary or a default no-restore message.
+- CLI `status` prints latest restore summary when present.
+- Fixed the initial SQLite `DateTimeOffset` ordering failure by materializing restore audit rows before ordering, matching existing local pattern.
+- `dotnet test ReserveForce.sln` passed: 70 tests.
+
 ## US-038 Preserve Restore Evidence Plan
 
 - [x] Record Harness intake and high-risk story for restore evidence preservation.

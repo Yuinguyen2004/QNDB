@@ -51,6 +51,7 @@ public sealed class MainWindowViewModelTests
         Assert.Equal("Đã cập nhật tổng quan.", viewModel.StatusMessage);
         Assert.Contains("IMPORTED", viewModel.LatestBatch);
         Assert.Equal("Không có lỗi hoặc cảnh báo.", viewModel.IssueSummary);
+        Assert.Equal("Chưa có lần phục hồi nào.", viewModel.LatestRestore);
         Assert.DoesNotContain("TEST PERSON", viewModel.LatestBatch);
         Assert.Single(viewModel.Backups);
         Assert.True(viewModel.HasBackups);
@@ -93,6 +94,39 @@ public sealed class MainWindowViewModelTests
 
         Assert.Contains("Thiếu CCCD: 1", viewModel.IssueSummary);
         Assert.Contains("CCCD sai định dạng: 1", viewModel.IssueSummary);
+    }
+
+    [Fact]
+    public async Task RefreshShowsLatestRestoreAuditSummary()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync();
+        database.Context.AuditLogs.Add(new AuditLog
+        {
+            Action = "RESTORE_COMPLETED",
+            EntityType = "import_backup",
+            EntityId = "old",
+            Summary = "Old restore.",
+            CreatedAt = DateTimeOffset.UtcNow.AddMinutes(-5)
+        });
+        database.Context.AuditLogs.Add(new AuditLog
+        {
+            Action = "RESTORE_COMPLETED",
+            EntityType = "import_backup",
+            EntityId = "new",
+            Summary = "Restored database from backup newest.rfbackup.",
+            CreatedAt = DateTimeOffset.UtcNow
+        });
+        await database.Context.SaveChangesAsync();
+
+        var viewModel = new MainWindowViewModel
+        {
+            DatabasePath = database.Path
+        };
+
+        await viewModel.RefreshAsync();
+
+        Assert.Contains("Restored database from backup newest.rfbackup.", viewModel.LatestRestore);
+        Assert.DoesNotContain("Old restore.", viewModel.LatestRestore);
     }
 
     [Fact]
