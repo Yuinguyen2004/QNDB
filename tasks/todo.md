@@ -1,5 +1,20 @@
 # Todo
 
+## US-038 Preserve Restore Evidence Plan
+
+- [x] Record Harness intake and high-risk story for restore evidence preservation.
+- [x] Add focused failing restore evidence test.
+- [x] Preserve `BEFORE_RESTORE` backup metadata after restore.
+- [x] Record restore-completed audit row after restore.
+- [x] Verify with `dotnet test ReserveForce.sln`, Harness story verify, trace, and commit.
+
+## US-038 Preserve Restore Evidence Review
+
+- Fixed restore evidence loss by re-recording the `BEFORE_RESTORE` backup metadata after SQLite restore when absent.
+- Added `RESTORE_COMPLETED` audit row after restore.
+- Focused restore test failed before the fix and passed after it.
+- `dotnet test ReserveForce.sln` passed: 69 tests.
+
 ## US-037 Backup Restore Demo Polish Plan
 
 - [x] Commit US-036 manual backup/restore UI checkpoint.

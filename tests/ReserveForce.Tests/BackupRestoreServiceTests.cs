@@ -37,6 +37,14 @@ public sealed class BackupRestoreServiceTests
             var person = await current.Context.QuanNhan.SingleAsync();
             Assert.Equal("RESTORED PERSON", person.FullName);
             Assert.Single(Directory.GetFiles(backupDirectory, "before-restore-*.rfbackup"));
+
+            var beforeRestore = await current.Context.ImportBackups.SingleAsync(item => item.Id == result.BeforeRestoreBackupId);
+            Assert.Equal("BEFORE_RESTORE", beforeRestore.BackupType);
+            Assert.True(File.Exists(beforeRestore.BackupPath));
+
+            var audit = await current.Context.AuditLogs.SingleAsync(item => item.Action == "RESTORE_COMPLETED");
+            Assert.Equal("import_backup", audit.EntityType);
+            Assert.Equal(backup.Id, audit.EntityId);
         }
         finally
         {

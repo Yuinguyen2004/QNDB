@@ -22,6 +22,15 @@ public sealed class BackupRestoreService(ReserveForceDbContext dbContext, string
         var backup = await dbContext.ImportBackups
             .AsNoTracking()
             .SingleAsync(item => item.Id == importBackupId, cancellationToken);
+        var beforeRestoreEvidence = new ImportBackup
+        {
+            Id = beforeRestore.Id,
+            BackupFileName = beforeRestore.BackupFileName,
+            BackupPath = beforeRestore.BackupPath,
+            BackupFileHash = beforeRestore.BackupFileHash,
+            BackupType = beforeRestore.BackupType,
+            CreatedAt = beforeRestore.CreatedAt
+        };
 
         if (dbContext.Database.GetDbConnection() is not SqliteConnection destination)
         {
@@ -49,6 +58,20 @@ public sealed class BackupRestoreService(ReserveForceDbContext dbContext, string
         }
 
         dbContext.ChangeTracker.Clear();
+        if (!await dbContext.ImportBackups.AnyAsync(item => item.Id == beforeRestoreEvidence.Id, cancellationToken))
+        {
+            dbContext.ImportBackups.Add(beforeRestoreEvidence);
+        }
+
+        dbContext.AuditLogs.Add(new AuditLog
+        {
+            Action = "RESTORE_COMPLETED",
+            EntityType = "import_backup",
+            EntityId = backup.Id,
+            Summary = $"Restored database from backup {backup.BackupFileName}."
+        });
+        await dbContext.SaveChangesAsync(cancellationToken);
+
         return new BackupRestoreResult(true, "RESTORED", beforeRestore.Id);
     }
 }
