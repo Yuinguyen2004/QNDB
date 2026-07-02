@@ -131,38 +131,63 @@
                         </Border>
                     </UniformGrid>
 
-                    <Border Grid.Row="1" Classes="card">
-                        <StackPanel>
-                            <TextBlock Text="Lô import mới nhất"
-                                       FontSize="18"
-                                       FontWeight="SemiBold"
-                                       Foreground="#142033"/>
-                            <TextBlock Text="{Binding LatestBatch}"
-                                       Margin="0,10,0,0"
-                                       FontSize="16"
-                                       Foreground="#314052"/>
-                            <TextBlock Text="Kết quả rà soát"
-                                       Margin="0,20,0,0"
-                                       FontWeight="SemiBold"
-                                       Foreground="#142033"/>
-                            <TextBlock Text="{Binding IssueSummary}"
-                                       Margin="0,8,0,0"
-                                       TextWrapping="Wrap"
-                                       Foreground="#314052"/>
-                            <TextBlock Text="Lần phục hồi mới nhất"
-                                       Margin="0,20,0,0"
-                                       FontWeight="SemiBold"
-                                       Foreground="#142033"/>
-                            <TextBlock Text="{Binding LatestRestore}"
-                                       Margin="0,8,0,0"
-                                       TextWrapping="Wrap"
-                                       Foreground="#314052"/>
-                            <TextBlock Text="Màn hình này chỉ hiển thị số liệu tổng hợp, không hiển thị dữ liệu cá nhân từ workbook."
-                                       Margin="0,18,0,0"
-                                       TextWrapping="Wrap"
-                                       Foreground="#526070"/>
-                        </StackPanel>
-                    </Border>
+                    <Grid Grid.Row="1" RowDefinitions="Auto,*" RowSpacing="14">
+                        <Border Classes="card">
+                            <StackPanel>
+                                <TextBlock Text="Lô import mới nhất"
+                                           FontSize="18"
+                                           FontWeight="SemiBold"
+                                           Foreground="#142033"/>
+                                <TextBlock Text="{Binding LatestBatch}"
+                                           Margin="0,10,0,0"
+                                           FontSize="16"
+                                           Foreground="#314052"/>
+                                <TextBlock Text="Kết quả rà soát"
+                                           Margin="0,20,0,0"
+                                           FontWeight="SemiBold"
+                                           Foreground="#142033"/>
+                                <TextBlock Text="{Binding IssueSummary}"
+                                           Margin="0,8,0,0"
+                                           TextWrapping="Wrap"
+                                           Foreground="#314052"/>
+                                <TextBlock Text="Lần phục hồi mới nhất"
+                                           Margin="0,20,0,0"
+                                           FontWeight="SemiBold"
+                                           Foreground="#142033"/>
+                                <TextBlock Text="{Binding LatestRestore}"
+                                           Margin="0,8,0,0"
+                                           TextWrapping="Wrap"
+                                           Foreground="#314052"/>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Grid.Row="1" Classes="card">
+                            <Grid RowDefinitions="Auto,*" RowSpacing="10">
+                                <TextBlock Text="Danh sách quân nhân"
+                                           FontSize="18"
+                                           FontWeight="SemiBold"
+                                           Foreground="#142033"/>
+                                <ListBox Grid.Row="1"
+                                         Background="Transparent"
+                                         ItemsSource="{Binding People}">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate DataType="vm:PersonnelPreviewItem">
+                                            <Grid ColumnDefinitions="2*,*,Auto" ColumnSpacing="12" Margin="0,6">
+                                                <TextBlock Text="{Binding FullName}"
+                                                           Foreground="#142033"/>
+                                                <TextBlock Grid.Column="1"
+                                                           Text="{Binding MaskedCitizenId}"
+                                                           Foreground="#314052"/>
+                                                <TextBlock Grid.Column="2"
+                                                           Text="{Binding CreatedAt}"
+                                                           Foreground="#526070"/>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </Grid>
+                        </Border>
+                    </Grid>
                 </Grid>
 
                 <Border Grid.Column="1" Classes="card">

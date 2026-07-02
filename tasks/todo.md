@@ -1,5 +1,23 @@
 # Todo
 
+## US-043 Personnel List Read-Only UI Plan
+
+- [x] Record Harness intake and story for personnel read-only listing.
+- [x] Add a privacy-conscious first-50 personnel query with masked CCCD.
+- [x] Show the first 50 imported personnel in Avalonia.
+- [x] Add CLI `people` command with the same limited output.
+- [x] Add focused UI/CLI tests.
+- [x] Verify with `dotnet test ReserveForce.sln`, Harness story verify, trace, and commit.
+
+## US-043 Personnel List Read-Only UI Review
+
+- Added a shared first-50 personnel query that masks CCCD to last four digits.
+- Avalonia refresh now shows the read-only personnel preview.
+- CLI `people` prints the same limited fields.
+- `dotnet test ReserveForce.sln` passed: 73 tests.
+- Avalonia launch smoke stayed running until timeout with no stderr.
+- Harness story verify US-043 passed.
+
 ## US-042 Demo Release Manifest Plan
 
 - [x] Record Harness intake and story for demo release manifest.

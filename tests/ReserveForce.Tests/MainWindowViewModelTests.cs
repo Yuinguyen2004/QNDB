@@ -60,6 +60,35 @@ public sealed class MainWindowViewModelTests
     }
 
     [Fact]
+    public async Task RefreshShowsFirstFiftyPeopleWithMaskedCitizenId()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync();
+        for (var i = 0; i < 51; i++)
+        {
+            database.Context.QuanNhan.Add(new QuanNhan
+            {
+                FullName = $"PERSON {i:00}",
+                FullNameNormalized = $"PERSON {i:00}",
+                CitizenIdNormalized = $"00000000{i:0000}",
+                CreatedAt = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero).AddDays(i)
+            });
+        }
+        await database.Context.SaveChangesAsync();
+        var viewModel = new MainWindowViewModel
+        {
+            DatabasePath = database.Path
+        };
+
+        await viewModel.RefreshAsync();
+
+        Assert.Equal(50, viewModel.People.Count);
+        Assert.Equal("PERSON 00", viewModel.People.First().FullName);
+        Assert.Equal("****0000", viewModel.People.First().MaskedCitizenId);
+        Assert.DoesNotContain(viewModel.People, person => person.MaskedCitizenId.Contains("000000000000", StringComparison.Ordinal));
+        Assert.DoesNotContain(viewModel.People, person => person.FullName == "PERSON 50");
+    }
+
+    [Fact]
     public async Task RefreshShowsAggregateIssueSummary()
     {
         await using var database = await SqliteTestDatabase.CreateAsync();

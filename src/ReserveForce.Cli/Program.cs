@@ -29,6 +29,9 @@ public static class ShowcaseCli
             case "status":
                 await PrintStatusAsync(dbContext, databasePath, cancellationToken);
                 return 0;
+            case "people":
+                await PrintPeopleAsync(dbContext, cancellationToken);
+                return 0;
             case "backups":
                 await PrintBackupsAsync(dbContext, cancellationToken);
                 return 0;
@@ -225,6 +228,17 @@ public static class ShowcaseCli
         }
     }
 
+    private static async Task PrintPeopleAsync(
+        ReserveForceDbContext dbContext,
+        CancellationToken cancellationToken)
+    {
+        Console.WriteLine("Danh sách quân nhân");
+        foreach (var person in await new PersonnelListQuery(dbContext).ListFirstAsync(cancellationToken: cancellationToken))
+        {
+            Console.WriteLine($"{person.FullName} | {person.MaskedCitizenId} | {person.CreatedAt}");
+        }
+    }
+
     private static Dictionary<string, string> ParseOptions(IEnumerable<string> args)
     {
         var result = new Dictionary<string, string>();
@@ -257,6 +271,7 @@ public static class ShowcaseCli
         Console.WriteLine("  backup [--database data/qndb-showcase.db] [--backup-dir data/backups]");
         Console.WriteLine("  restore --backup-id <id> --confirm [--database data/qndb-showcase.db] [--backup-dir data/backups]");
         Console.WriteLine("  export --template <template.xlsx> --output <output.xlsx> [--database data/qndb-showcase.db]");
+        Console.WriteLine("  people [--database data/qndb-showcase.db]");
         Console.WriteLine("  status [--database data/qndb-showcase.db]");
         Console.WriteLine("  backups [--database data/qndb-showcase.db]");
     }

@@ -73,6 +73,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     private string restorePreflightStatus = "Chọn một backup để kiểm tra restore.";
 
     public ObservableCollection<BackupListItem> Backups { get; } = [];
+    public ObservableCollection<PersonnelPreviewItem> People { get; } = [];
 
     [RelayCommand(CanExecute = nameof(CanImport))]
     public async Task ImportAsync()
@@ -217,6 +218,12 @@ public sealed partial class MainWindowViewModel : ViewModelBase
                 ? "Chưa có kết quả rà soát."
                 : await BuildIssueSummaryAsync(dbContext, latest.Id);
             LatestRestore = await BuildLatestRestoreAsync(dbContext);
+
+            People.Clear();
+            foreach (var person in await new PersonnelListQuery(dbContext).ListFirstAsync())
+            {
+                People.Add(new PersonnelPreviewItem(person.FullName, person.MaskedCitizenId, person.CreatedAt));
+            }
 
             Backups.Clear();
             var verifier = new BackupIntegrityVerifier(dbContext);
@@ -382,3 +389,4 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 }
 
 public sealed record BackupListItem(string Id, string Type, string FileName, string CreatedAt, string IntegrityStatus);
+public sealed record PersonnelPreviewItem(string FullName, string MaskedCitizenId, string CreatedAt);

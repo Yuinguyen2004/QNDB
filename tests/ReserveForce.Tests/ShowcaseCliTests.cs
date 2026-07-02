@@ -114,6 +114,42 @@ public sealed class ShowcaseCliTests
     }
 
     [Fact]
+    public async Task PeopleCommandPrintsFirstFiftyWithMaskedCitizenId()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync();
+        for (var i = 0; i < 51; i++)
+        {
+            database.Context.QuanNhan.Add(new QuanNhan
+            {
+                FullName = $"PERSON {i:00}",
+                FullNameNormalized = $"PERSON {i:00}",
+                CitizenIdNormalized = $"12345678{i:0000}",
+                CreatedAt = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero).AddDays(i)
+            });
+        }
+        await database.Context.SaveChangesAsync();
+        var originalOut = Console.Out;
+        await using var writer = new StringWriter();
+        Console.SetOut(writer);
+
+        try
+        {
+            var exitCode = await ShowcaseCli.RunAsync(["people", "--database", database.Path]);
+            var output = writer.ToString();
+
+            Assert.Equal(0, exitCode);
+            Assert.Contains("Danh sách quân nhân", output);
+            Assert.Contains("PERSON 00 | ****0000 |", output);
+            Assert.DoesNotContain("123456780000", output);
+            Assert.DoesNotContain("PERSON 50", output);
+        }
+        finally
+        {
+            Console.SetOut(originalOut);
+        }
+    }
+
+    [Fact]
     public async Task RestoreCommandRequiresExplicitConfirm()
     {
         await using var database = await SqliteTestDatabase.CreateAsync();
