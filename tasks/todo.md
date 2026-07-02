@@ -1,5 +1,21 @@
 # Todo
 
+## US-049 Demo Package CLI Search Refresh Plan
+
+- [x] Record Harness intake and story for CLI search demo refresh.
+- [x] Update demo docs and packaged README for `people --search`.
+- [x] Update manifest smoke commands and expected empty-result message.
+- [x] Verify package build and packaged CLI `people --search missing` smoke.
+- [x] Run Harness story verify, trace, and commit.
+
+## US-049 Demo Package CLI Search Refresh Review
+
+- Demo docs and packaged README now include `people --search missing`.
+- Manifest includes the CLI search smoke command and expected empty personnel token.
+- `scripts/demo-package.sh` passed.
+- Packaged CLI `people --search missing` smoke printed `Không có hồ sơ phù hợp.`.
+- Harness story verify US-049 passed.
+
 ## US-048 Personnel Empty State Polish Plan
 
 - [x] Record Harness intake and story for personnel empty states.

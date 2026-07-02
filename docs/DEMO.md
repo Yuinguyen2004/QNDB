@@ -31,12 +31,14 @@ The package includes `manifest.txt` with the build timestamp, packaged app/CLI a
 ```bash
 dotnet run --project src/ReserveForce.Cli -- import --workbook QNDB_đợt_2_final.xlsx --database data/qndb-showcase.db
 dotnet run --project src/ReserveForce.Cli -- people --database data/qndb-showcase.db
+dotnet run --project src/ReserveForce.Cli -- people --database data/qndb-showcase.db --search missing
 dotnet run --project src/ReserveForce.Cli -- backup --database data/qndb-showcase.db
 dotnet run --project src/ReserveForce.Cli -- backups --database data/qndb-showcase.db
 dotnet run --project src/ReserveForce.Cli -- restore --database data/qndb-showcase.db --backup-id <id> --confirm
 ```
 
 The `people` output should show full name, masked CCCD, and created date only. Full CCCD must not appear.
+When no personnel match, `people` prints `Không có hồ sơ phù hợp.`.
 
 The `backups` output should end each valid backup row with `OK`. `HASH_MISMATCH` means the backup file no longer matches its stored hash.
 
