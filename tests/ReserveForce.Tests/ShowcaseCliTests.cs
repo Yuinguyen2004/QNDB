@@ -179,6 +179,64 @@ public sealed class ShowcaseCliTests
     }
 
     [Fact]
+    public async Task PeopleCommandLimitsResults()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync();
+        database.Context.QuanNhan.Add(Person("ALPHA ONE", "123456780001"));
+        database.Context.QuanNhan.Add(Person("ALPHA TWO", "123456780002"));
+        database.Context.QuanNhan.Add(Person("BRAVO PERSON", "123456789999"));
+        await database.Context.SaveChangesAsync();
+        var originalOut = Console.Out;
+        await using var writer = new StringWriter();
+        Console.SetOut(writer);
+
+        try
+        {
+            var exitCode = await ShowcaseCli.RunAsync([
+                "people",
+                "--database", database.Path,
+                "--search", "alpha",
+                "--limit", "1"
+            ]);
+            var output = writer.ToString();
+
+            Assert.Equal(0, exitCode);
+            Assert.Contains("ALPHA ONE | ****0001 |", output);
+            Assert.DoesNotContain("ALPHA TWO", output);
+            Assert.DoesNotContain("123456780001", output);
+        }
+        finally
+        {
+            Console.SetOut(originalOut);
+        }
+    }
+
+    [Fact]
+    public async Task PeopleCommandRejectsInvalidLimit()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync();
+        var originalError = Console.Error;
+        await using var writer = new StringWriter();
+        Console.SetError(writer);
+
+        try
+        {
+            var exitCode = await ShowcaseCli.RunAsync([
+                "people",
+                "--database", database.Path,
+                "--limit", "51"
+            ]);
+
+            Assert.Equal(2, exitCode);
+            Assert.Contains("--limit", writer.ToString());
+        }
+        finally
+        {
+            Console.SetError(originalError);
+        }
+    }
+
+    [Fact]
     public async Task PeopleCommandPrintsEmptyMessageWhenNoRowsMatch()
     {
         await using var database = await SqliteTestDatabase.CreateAsync();

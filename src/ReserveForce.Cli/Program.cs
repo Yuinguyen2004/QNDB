@@ -30,8 +30,7 @@ public static class ShowcaseCli
                 await PrintStatusAsync(dbContext, databasePath, cancellationToken);
                 return 0;
             case "people":
-                await PrintPeopleAsync(dbContext, options, cancellationToken);
-                return 0;
+                return await PrintPeopleAsync(dbContext, options, cancellationToken);
             case "backups":
                 await PrintBackupsAsync(dbContext, cancellationToken);
                 return 0;
@@ -228,24 +227,34 @@ public static class ShowcaseCli
         }
     }
 
-    private static async Task PrintPeopleAsync(
+    private static async Task<int> PrintPeopleAsync(
         ReserveForceDbContext dbContext,
         IReadOnlyDictionary<string, string> options,
         CancellationToken cancellationToken)
     {
+        var limit = 50;
+        if (options.TryGetValue("--limit", out var rawLimit) &&
+            (!int.TryParse(rawLimit, out limit) || limit is < 1 or > 50))
+        {
+            Console.Error.WriteLine("--limit phải là số từ 1 đến 50.");
+            return 2;
+        }
+
         Console.WriteLine("Danh sách quân nhân");
         var people = await new PersonnelListQuery(dbContext)
-            .ListFirstAsync(searchTerm: options.GetValueOrDefault("--search"), cancellationToken: cancellationToken);
+            .ListFirstAsync(limit, options.GetValueOrDefault("--search"), cancellationToken);
         if (people.Count == 0)
         {
             Console.WriteLine("Không có hồ sơ phù hợp.");
-            return;
+            return 0;
         }
 
         foreach (var person in people)
         {
             Console.WriteLine($"{person.FullName} | {person.MaskedCitizenId} | {person.CreatedAt}");
         }
+
+        return 0;
     }
 
     private static Dictionary<string, string> ParseOptions(IEnumerable<string> args)
@@ -280,7 +289,7 @@ public static class ShowcaseCli
         Console.WriteLine("  backup [--database data/qndb-showcase.db] [--backup-dir data/backups]");
         Console.WriteLine("  restore --backup-id <id> --confirm [--database data/qndb-showcase.db] [--backup-dir data/backups]");
         Console.WriteLine("  export --template <template.xlsx> --output <output.xlsx> [--database data/qndb-showcase.db]");
-        Console.WriteLine("  people [--search <text-or-last4>] [--database data/qndb-showcase.db]");
+        Console.WriteLine("  people [--search <text-or-last4>] [--limit <1-50>] [--database data/qndb-showcase.db]");
         Console.WriteLine("  status [--database data/qndb-showcase.db]");
         Console.WriteLine("  backups [--database data/qndb-showcase.db]");
     }

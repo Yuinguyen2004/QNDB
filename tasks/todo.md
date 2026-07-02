@@ -1,5 +1,21 @@
 # Todo
 
+## US-050 CLI People Limit Plan
+
+- [x] Record Harness intake and story for CLI people limit.
+- [x] Add optional `--limit <n>` to CLI `people`.
+- [x] Keep default at 50 and reject invalid limits outside `1..50`.
+- [x] Add focused CLI tests for limit and invalid limit.
+- [x] Verify with `dotnet test ReserveForce.sln`, Harness story verify, trace, and commit.
+
+## US-050 CLI People Limit Review
+
+- CLI `people` now supports optional `--limit <n>`.
+- Default remains 50 and invalid limits outside `1..50` return exit code 2.
+- Search and masking behavior are unchanged.
+- `dotnet test ReserveForce.sln` passed: 82 tests.
+- Harness story verify US-050 passed.
+
 ## US-049 Demo Package CLI Search Refresh Plan
 
 - [x] Record Harness intake and story for CLI search demo refresh.
