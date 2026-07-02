@@ -150,6 +150,35 @@ public sealed class ShowcaseCliTests
     }
 
     [Fact]
+    public async Task PeopleCommandSearchesByNameOrLastFourCitizenId()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync();
+        database.Context.QuanNhan.Add(Person("ALPHA PERSON", "123456780001"));
+        database.Context.QuanNhan.Add(Person("BRAVO PERSON", "123456789999"));
+        await database.Context.SaveChangesAsync();
+        var originalOut = Console.Out;
+
+        try
+        {
+            await using var nameWriter = new StringWriter();
+            Console.SetOut(nameWriter);
+            Assert.Equal(0, await ShowcaseCli.RunAsync(["people", "--database", database.Path, "--search", "alpha"]));
+            Assert.Contains("ALPHA PERSON | ****0001 |", nameWriter.ToString());
+            Assert.DoesNotContain("BRAVO PERSON", nameWriter.ToString());
+
+            await using var lastFourWriter = new StringWriter();
+            Console.SetOut(lastFourWriter);
+            Assert.Equal(0, await ShowcaseCli.RunAsync(["people", "--database", database.Path, "--search", "9999"]));
+            Assert.Contains("BRAVO PERSON | ****9999 |", lastFourWriter.ToString());
+            Assert.DoesNotContain("123456789999", lastFourWriter.ToString());
+        }
+        finally
+        {
+            Console.SetOut(originalOut);
+        }
+    }
+
+    [Fact]
     public async Task RestoreCommandRequiresExplicitConfirm()
     {
         await using var database = await SqliteTestDatabase.CreateAsync();
@@ -222,6 +251,16 @@ public sealed class ShowcaseCliTests
         {
             FullName = fullName,
             FullNameNormalized = fullName
+        };
+    }
+
+    private static QuanNhan Person(string fullName, string citizenId)
+    {
+        return new QuanNhan
+        {
+            FullName = fullName,
+            FullNameNormalized = fullName,
+            CitizenIdNormalized = citizenId
         };
     }
 }

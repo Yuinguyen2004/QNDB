@@ -1,5 +1,20 @@
 # Todo
 
+## US-047 CLI People Search Plan
+
+- [x] Record Harness intake and story for CLI people search.
+- [x] Add optional `--search` to CLI `people`.
+- [x] Reuse existing personnel query search and keep masked first-50 output.
+- [x] Add focused CLI test.
+- [x] Verify with `dotnet test ReserveForce.sln`, Harness story verify, trace, and commit.
+
+## US-047 CLI People Search Review
+
+- CLI `people` now supports optional `--search <text-or-last4>`.
+- Search reuses `PersonnelListQuery`, keeps the first-50 cap, and masks CCCD.
+- `dotnet test ReserveForce.sln` passed: 77 tests.
+- Harness story verify US-047 passed.
+
 ## US-046 Demo Package Personnel Preview Refresh Plan
 
 - [x] Record Harness intake and story for demo package personnel preview refresh.
