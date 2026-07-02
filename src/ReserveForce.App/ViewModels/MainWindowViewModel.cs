@@ -75,6 +75,9 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty]
     private PersonnelPreviewItem? selectedPerson;
 
+    [ObservableProperty]
+    private string personnelSearch = string.Empty;
+
     public ObservableCollection<BackupListItem> Backups { get; } = [];
     public ObservableCollection<PersonnelPreviewItem> People { get; } = [];
 
@@ -222,11 +225,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
                 : await BuildIssueSummaryAsync(dbContext, latest.Id);
             LatestRestore = await BuildLatestRestoreAsync(dbContext);
 
-            People.Clear();
-            foreach (var person in await new PersonnelListQuery(dbContext).ListFirstAsync())
-            {
-                People.Add(new PersonnelPreviewItem(person.FullName, person.MaskedCitizenId, person.CreatedAt));
-            }
+            await RefreshPeopleAsync(dbContext, PersonnelSearch);
 
             Backups.Clear();
             var verifier = new BackupIntegrityVerifier(dbContext);
@@ -259,6 +258,46 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     {
         RestoreConfirmed = false;
         _ = CheckSelectedBackupPreflightAsync(value);
+    }
+
+    partial void OnPersonnelSearchChanged(string value)
+    {
+        _ = RefreshPeopleForSearchAsync();
+    }
+
+    private async Task RefreshPeopleForSearchAsync()
+    {
+        var searchTerm = PersonnelSearch;
+        try
+        {
+            await using var dbContext = CreateDbContext();
+            await dbContext.Database.EnsureCreatedAsync();
+            await RefreshPeopleAsync(dbContext, searchTerm);
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Không tìm được quân nhân: {ex.Message}";
+        }
+    }
+
+    private async Task RefreshPeopleAsync(ReserveForceDbContext dbContext, string searchTerm)
+    {
+        var people = await new PersonnelListQuery(dbContext).ListFirstAsync(searchTerm: searchTerm);
+        if (PersonnelSearch != searchTerm)
+        {
+            return;
+        }
+
+        People.Clear();
+        foreach (var person in people)
+        {
+            People.Add(new PersonnelPreviewItem(person.FullName, person.MaskedCitizenId, person.CreatedAt));
+        }
+
+        if (SelectedPerson is not null && !People.Contains(SelectedPerson))
+        {
+            SelectedPerson = null;
+        }
     }
 
     private async Task CheckSelectedBackupPreflightAsync(BackupListItem? backup)

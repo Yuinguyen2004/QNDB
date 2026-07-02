@@ -114,6 +114,51 @@ public sealed class MainWindowViewModelTests
     }
 
     [Fact]
+    public async Task PersonnelSearchFiltersByNameOrLastFourCitizenId()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync();
+        database.Context.QuanNhan.Add(Person("ALPHA PERSON", "123456780001"));
+        database.Context.QuanNhan.Add(Person("BRAVO PERSON", "123456789999"));
+        await database.Context.SaveChangesAsync();
+        var viewModel = new MainWindowViewModel
+        {
+            DatabasePath = database.Path
+        };
+
+        await viewModel.RefreshAsync();
+        viewModel.PersonnelSearch = "alpha";
+        await WaitForPeopleAsync(viewModel, "ALPHA PERSON");
+
+        Assert.Equal("ALPHA PERSON", viewModel.People.Single().FullName);
+
+        viewModel.PersonnelSearch = "9999";
+        await WaitForPeopleAsync(viewModel, "BRAVO PERSON");
+
+        Assert.Equal("BRAVO PERSON", viewModel.People.Single().FullName);
+        Assert.Equal("****9999", viewModel.People.Single().MaskedCitizenId);
+    }
+
+    [Fact]
+    public async Task PersonnelSearchClearsSelectedPersonWhenHidden()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync();
+        database.Context.QuanNhan.Add(Person("ALPHA PERSON", "123456780001"));
+        database.Context.QuanNhan.Add(Person("BRAVO PERSON", "123456789999"));
+        await database.Context.SaveChangesAsync();
+        var viewModel = new MainWindowViewModel
+        {
+            DatabasePath = database.Path
+        };
+
+        await viewModel.RefreshAsync();
+        viewModel.SelectedPerson = viewModel.People.Single(person => person.FullName == "BRAVO PERSON");
+        viewModel.PersonnelSearch = "alpha";
+        await WaitForPeopleAsync(viewModel, "ALPHA PERSON");
+
+        Assert.Null(viewModel.SelectedPerson);
+    }
+
+    [Fact]
     public async Task RefreshShowsAggregateIssueSummary()
     {
         await using var database = await SqliteTestDatabase.CreateAsync();
@@ -270,12 +315,30 @@ public sealed class MainWindowViewModelTests
         }
     }
 
+    private static async Task WaitForPeopleAsync(MainWindowViewModel viewModel, string fullName)
+    {
+        for (var i = 0; i < 50 && !viewModel.People.Any(person => person.FullName == fullName); i++)
+        {
+            await Task.Delay(20);
+        }
+    }
+
     private static QuanNhan Person(string fullName)
     {
         return new QuanNhan
         {
             FullName = fullName,
             FullNameNormalized = fullName
+        };
+    }
+
+    private static QuanNhan Person(string fullName, string citizenId)
+    {
+        return new QuanNhan
+        {
+            FullName = fullName,
+            FullNameNormalized = fullName,
+            CitizenIdNormalized = citizenId
         };
     }
 }

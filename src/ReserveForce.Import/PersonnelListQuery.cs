@@ -7,6 +7,7 @@ public sealed class PersonnelListQuery(ReserveForceDbContext dbContext)
 {
     public async Task<IReadOnlyList<PersonnelListItem>> ListFirstAsync(
         int limit = 50,
+        string? searchTerm = null,
         CancellationToken cancellationToken = default)
     {
         var people = await dbContext.QuanNhan
@@ -17,6 +18,16 @@ public sealed class PersonnelListQuery(ReserveForceDbContext dbContext)
                 person.CreatedAt
             })
             .ToListAsync(cancellationToken);
+
+        var search = (searchTerm ?? string.Empty).Trim();
+        if (search.Length > 0)
+        {
+            people = people
+                .Where(person =>
+                    person.FullName.Contains(search, StringComparison.OrdinalIgnoreCase) ||
+                    (person.CitizenId?.EndsWith(search, StringComparison.Ordinal) ?? false))
+                .ToList();
+        }
 
         return people
             .OrderBy(person => person.CreatedAt)

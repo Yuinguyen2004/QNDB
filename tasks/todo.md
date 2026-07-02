@@ -1,5 +1,22 @@
 # Todo
 
+## US-045 Personnel Name And Last-4 Search Plan
+
+- [x] Record Harness intake and story for personnel search.
+- [x] Add optional name/last-4 CCCD filtering to the existing personnel query.
+- [x] Add Avalonia search box above the personnel list.
+- [x] Add focused ViewModel/search tests.
+- [x] Verify with `dotnet test ReserveForce.sln`, app smoke, Harness story verify, trace, and commit.
+
+## US-045 Personnel Name And Last-4 Search Review
+
+- Added Avalonia personnel search by case-insensitive full name or last four CCCD digits.
+- Search results remain capped at 50 and keep CCCD masked.
+- Selected detail clears when the selected person is filtered out.
+- `dotnet test ReserveForce.sln` passed: 76 tests.
+- Avalonia launch smoke stayed running until timeout with no stderr.
+- Harness story verify US-045 passed.
+
 ## US-044 Personnel Detail Read-Only View Plan
 
 - [x] Record Harness intake and story for personnel detail read-only view.
