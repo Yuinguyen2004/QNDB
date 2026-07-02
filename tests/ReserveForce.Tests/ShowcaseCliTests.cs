@@ -77,6 +77,43 @@ public sealed class ShowcaseCliTests
     }
 
     [Fact]
+    public async Task BackupsCommandPrintsIntegrityStatus()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync();
+        var backupDirectory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        var originalOut = Console.Out;
+
+        try
+        {
+            await ShowcaseCli.RunAsync([
+                "backup",
+                "--database", database.Path,
+                "--backup-dir", backupDirectory
+            ]);
+
+            await using var okWriter = new StringWriter();
+            Console.SetOut(okWriter);
+            Assert.Equal(0, await ShowcaseCli.RunAsync(["backups", "--database", database.Path]));
+            Assert.Contains(" | OK", okWriter.ToString());
+
+            var backup = database.Context.ImportBackups.Single();
+            await File.AppendAllTextAsync(backup.BackupPath, "changed");
+            await using var mismatchWriter = new StringWriter();
+            Console.SetOut(mismatchWriter);
+            Assert.Equal(0, await ShowcaseCli.RunAsync(["backups", "--database", database.Path]));
+            Assert.Contains(" | HASH_MISMATCH", mismatchWriter.ToString());
+        }
+        finally
+        {
+            Console.SetOut(originalOut);
+            if (Directory.Exists(backupDirectory))
+            {
+                Directory.Delete(backupDirectory, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
     public async Task RestoreCommandRequiresExplicitConfirm()
     {
         await using var database = await SqliteTestDatabase.CreateAsync();

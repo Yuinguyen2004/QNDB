@@ -215,11 +215,13 @@ public static class ShowcaseCli
         CancellationToken cancellationToken)
     {
         var backups = await new BackupHistoryQuery(dbContext).ListNewestFirstAsync(cancellationToken: cancellationToken);
+        var verifier = new BackupIntegrityVerifier(dbContext);
 
         Console.WriteLine("Danh sách backup");
         foreach (var backup in backups)
         {
-            Console.WriteLine($"{backup.CreatedAt:yyyy-MM-dd HH:mm:ss} | {backup.BackupType} | {backup.BackupFileName} | {backup.Id}");
+            var integrity = await verifier.CheckAsync(backup.Id, cancellationToken);
+            Console.WriteLine($"{backup.CreatedAt:yyyy-MM-dd HH:mm:ss} | {backup.BackupType} | {backup.BackupFileName} | {backup.Id} | {integrity.Status}");
         }
     }
 

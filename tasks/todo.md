@@ -1,5 +1,18 @@
 # Todo
 
+## US-040 CLI Backup Integrity Plan
+
+- [x] Record Harness intake and story for CLI backup integrity.
+- [x] Append integrity status to CLI `backups` output.
+- [x] Add focused CLI tests for `OK` and `HASH_MISMATCH`.
+- [x] Verify with `dotnet test ReserveForce.sln`, Harness story verify, trace, and commit.
+
+## US-040 CLI Backup Integrity Review
+
+- CLI `backups` now shows the raw integrity token after the backup id.
+- Focused CLI test covers `OK` and `HASH_MISMATCH`.
+- `dotnet test ReserveForce.sln` passed: 71 tests.
+
 ## US-039 Restore Audit Status Plan
 
 - [x] Record Harness intake and story for latest restore audit status.
