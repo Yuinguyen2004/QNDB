@@ -234,8 +234,15 @@ public static class ShowcaseCli
         CancellationToken cancellationToken)
     {
         Console.WriteLine("Danh sách quân nhân");
-        foreach (var person in await new PersonnelListQuery(dbContext)
-            .ListFirstAsync(searchTerm: options.GetValueOrDefault("--search"), cancellationToken: cancellationToken))
+        var people = await new PersonnelListQuery(dbContext)
+            .ListFirstAsync(searchTerm: options.GetValueOrDefault("--search"), cancellationToken: cancellationToken);
+        if (people.Count == 0)
+        {
+            Console.WriteLine("Không có hồ sơ phù hợp.");
+            return;
+        }
+
+        foreach (var person in people)
         {
             Console.WriteLine($"{person.FullName} | {person.MaskedCitizenId} | {person.CreatedAt}");
         }

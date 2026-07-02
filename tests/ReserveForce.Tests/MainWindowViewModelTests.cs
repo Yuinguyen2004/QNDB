@@ -159,6 +159,41 @@ public sealed class MainWindowViewModelTests
     }
 
     [Fact]
+    public async Task RefreshShowsPeopleEmptyStateWhenNoRowsExist()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync();
+        var viewModel = new MainWindowViewModel
+        {
+            DatabasePath = database.Path
+        };
+
+        await viewModel.RefreshAsync();
+
+        Assert.Empty(viewModel.People);
+        Assert.True(viewModel.HasNoPeople);
+        Assert.Equal("Không có hồ sơ phù hợp.", viewModel.PeopleEmptyMessage);
+    }
+
+    [Fact]
+    public async Task PersonnelSearchShowsEmptyStateWhenNoRowsMatch()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync();
+        database.Context.QuanNhan.Add(Person("ALPHA PERSON", "123456780001"));
+        await database.Context.SaveChangesAsync();
+        var viewModel = new MainWindowViewModel
+        {
+            DatabasePath = database.Path
+        };
+
+        await viewModel.RefreshAsync();
+        viewModel.PersonnelSearch = "missing";
+        await WaitForPeopleEmptyAsync(viewModel);
+
+        Assert.Empty(viewModel.People);
+        Assert.True(viewModel.HasNoPeople);
+    }
+
+    [Fact]
     public async Task RefreshShowsAggregateIssueSummary()
     {
         await using var database = await SqliteTestDatabase.CreateAsync();
@@ -318,6 +353,14 @@ public sealed class MainWindowViewModelTests
     private static async Task WaitForPeopleAsync(MainWindowViewModel viewModel, string fullName)
     {
         for (var i = 0; i < 50 && !viewModel.People.Any(person => person.FullName == fullName); i++)
+        {
+            await Task.Delay(20);
+        }
+    }
+
+    private static async Task WaitForPeopleEmptyAsync(MainWindowViewModel viewModel)
+    {
+        for (var i = 0; i < 50 && !viewModel.HasNoPeople; i++)
         {
             await Task.Delay(20);
         }

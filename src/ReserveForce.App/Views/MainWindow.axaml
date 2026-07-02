@@ -170,25 +170,31 @@
                                 <TextBox Grid.Row="1"
                                          PlaceholderText="Tìm theo họ tên hoặc 4 số cuối CCCD"
                                          Text="{Binding PersonnelSearch}"/>
-                                <ListBox Grid.Row="2"
-                                         Background="Transparent"
-                                         ItemsSource="{Binding People}"
-                                         SelectedItem="{Binding SelectedPerson}">
-                                    <ListBox.ItemTemplate>
-                                        <DataTemplate DataType="vm:PersonnelPreviewItem">
-                                            <Grid ColumnDefinitions="2*,*,Auto" ColumnSpacing="12" Margin="0,6">
-                                                <TextBlock Text="{Binding FullName}"
-                                                           Foreground="#142033"/>
-                                                <TextBlock Grid.Column="1"
-                                                           Text="{Binding MaskedCitizenId}"
-                                                           Foreground="#314052"/>
-                                                <TextBlock Grid.Column="2"
-                                                           Text="{Binding CreatedAt}"
-                                                           Foreground="#526070"/>
-                                            </Grid>
-                                        </DataTemplate>
-                                    </ListBox.ItemTemplate>
-                                </ListBox>
+                                <Panel Grid.Row="2">
+                                    <TextBlock IsVisible="{Binding HasNoPeople}"
+                                               Text="{Binding PeopleEmptyMessage}"
+                                               Foreground="#526070"
+                                               TextWrapping="Wrap"/>
+                                    <ListBox IsVisible="{Binding !HasNoPeople}"
+                                             Background="Transparent"
+                                             ItemsSource="{Binding People}"
+                                             SelectedItem="{Binding SelectedPerson}">
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate DataType="vm:PersonnelPreviewItem">
+                                                <Grid ColumnDefinitions="2*,*,Auto" ColumnSpacing="12" Margin="0,6">
+                                                    <TextBlock Text="{Binding FullName}"
+                                                               Foreground="#142033"/>
+                                                    <TextBlock Grid.Column="1"
+                                                               Text="{Binding MaskedCitizenId}"
+                                                               Foreground="#314052"/>
+                                                    <TextBlock Grid.Column="2"
+                                                               Text="{Binding CreatedAt}"
+                                                               Foreground="#526070"/>
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                </Panel>
                                 <Border Grid.Row="3"
                                         Background="#F5F7FA"
                                         BorderBrush="#D6DEE8"

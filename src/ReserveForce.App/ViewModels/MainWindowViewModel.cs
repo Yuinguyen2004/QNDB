@@ -78,6 +78,12 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty]
     private string personnelSearch = string.Empty;
 
+    [ObservableProperty]
+    private bool hasNoPeople = true;
+
+    [ObservableProperty]
+    private string peopleEmptyMessage = "Không có hồ sơ phù hợp.";
+
     public ObservableCollection<BackupListItem> Backups { get; } = [];
     public ObservableCollection<PersonnelPreviewItem> People { get; } = [];
 
@@ -293,6 +299,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         {
             People.Add(new PersonnelPreviewItem(person.FullName, person.MaskedCitizenId, person.CreatedAt));
         }
+        HasNoPeople = People.Count == 0;
 
         if (SelectedPerson is not null && !People.Contains(SelectedPerson))
         {

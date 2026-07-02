@@ -179,6 +179,27 @@ public sealed class ShowcaseCliTests
     }
 
     [Fact]
+    public async Task PeopleCommandPrintsEmptyMessageWhenNoRowsMatch()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync();
+        var originalOut = Console.Out;
+        await using var writer = new StringWriter();
+        Console.SetOut(writer);
+
+        try
+        {
+            Assert.Equal(0, await ShowcaseCli.RunAsync(["people", "--database", database.Path, "--search", "missing"]));
+
+            Assert.Contains("Danh sách quân nhân", writer.ToString());
+            Assert.Contains("Không có hồ sơ phù hợp.", writer.ToString());
+        }
+        finally
+        {
+            Console.SetOut(originalOut);
+        }
+    }
+
+    [Fact]
     public async Task RestoreCommandRequiresExplicitConfirm()
     {
         await using var database = await SqliteTestDatabase.CreateAsync();

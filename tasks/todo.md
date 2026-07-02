@@ -1,5 +1,21 @@
 # Todo
 
+## US-048 Personnel Empty State Polish Plan
+
+- [x] Record Harness intake and story for personnel empty states.
+- [x] Add UI empty message for no personnel or no search matches.
+- [x] Add CLI `people` empty message.
+- [x] Add focused UI and CLI tests.
+- [x] Verify with `dotnet test ReserveForce.sln`, app smoke, Harness story verify, trace, and commit.
+
+## US-048 Personnel Empty State Polish Review
+
+- Avalonia personnel list now shows `Không có hồ sơ phù hợp.` when empty or search has no matches.
+- CLI `people` prints the same empty message after the header when no rows match.
+- `dotnet test ReserveForce.sln` passed: 80 tests.
+- Avalonia launch smoke stayed running until timeout with no stderr.
+- Harness story verify US-048 passed.
+
 ## US-047 CLI People Search Plan
 
 - [x] Record Harness intake and story for CLI people search.
