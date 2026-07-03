@@ -1,5 +1,6 @@
 ﻿using System.Collections.ObjectModel;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.EntityFrameworkCore;
@@ -31,11 +32,13 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ImportCommand))]
     [NotifyCanExecuteChangedFor(nameof(ReviewImportCommand))]
+    private string workbookPath = "QNDB_đợt_2_final.xlsx";
+
+    [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(AnalyzeLegacyExcelCommand))]
     [NotifyCanExecuteChangedFor(nameof(LoadLegacyRowsCommand))]
     [NotifyCanExecuteChangedFor(nameof(StageLegacyExcelCommand))]
-    [NotifyCanExecuteChangedFor(nameof(LoadManualTemplateFieldsCommand))]
-    private string workbookPath = "QNDB_đợt_2_final.xlsx";
+    private string legacyWorkbookPath = string.Empty;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ImportCommand))]
@@ -44,6 +47,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     [NotifyCanExecuteChangedFor(nameof(CreateManualBackupCommand))]
     [NotifyCanExecuteChangedFor(nameof(RestoreSelectedBackupCommand))]
     [NotifyCanExecuteChangedFor(nameof(CommitLatestReviewedBatchCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CommitLatestTemplateBatchCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CommitLatestLegacyBatchCommand))]
     [NotifyCanExecuteChangedFor(nameof(SavePersonCommand))]
     [NotifyCanExecuteChangedFor(nameof(DeleteSelectedPersonCommand))]
     [NotifyCanExecuteChangedFor(nameof(RestorePersonByIdCommand))]
@@ -59,6 +64,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     [NotifyCanExecuteChangedFor(nameof(CreateManualBackupCommand))]
     [NotifyCanExecuteChangedFor(nameof(RestoreSelectedBackupCommand))]
     [NotifyCanExecuteChangedFor(nameof(CommitLatestReviewedBatchCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CommitLatestTemplateBatchCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CommitLatestLegacyBatchCommand))]
     [NotifyCanExecuteChangedFor(nameof(SavePersonCommand))]
     [NotifyCanExecuteChangedFor(nameof(DeleteSelectedPersonCommand))]
     [NotifyCanExecuteChangedFor(nameof(RestorePersonByIdCommand))]
@@ -72,7 +79,12 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     private string exportPath = "data/qndb-export.xlsx";
 
     [ObservableProperty]
-    private string statusMessage = "Sẵn sàng nhập template chính thức.";
+    [NotifyCanExecuteChangedFor(nameof(ExportCommand))]
+    [NotifyCanExecuteChangedFor(nameof(LoadManualTemplateFieldsCommand))]
+    private string exportTemplatePath = "QNDB_đợt_2_final.xlsx";
+
+    [ObservableProperty]
+    private string statusMessage = "Sẵn sàng nhập template chính thức hoặc Excel khác mẫu.";
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ImportCommand))]
@@ -81,6 +93,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     [NotifyCanExecuteChangedFor(nameof(CreateManualBackupCommand))]
     [NotifyCanExecuteChangedFor(nameof(RestoreSelectedBackupCommand))]
     [NotifyCanExecuteChangedFor(nameof(CommitLatestReviewedBatchCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CommitLatestTemplateBatchCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CommitLatestLegacyBatchCommand))]
     [NotifyCanExecuteChangedFor(nameof(SavePersonCommand))]
     [NotifyCanExecuteChangedFor(nameof(DeleteSelectedPersonCommand))]
     [NotifyCanExecuteChangedFor(nameof(RestorePersonByIdCommand))]
@@ -300,7 +314,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     {
         try
         {
-            if (!File.Exists(WorkbookPath))
+            if (!File.Exists(LegacyWorkbookPath))
             {
                 StatusMessage = "Không tìm thấy file Excel khác mẫu.";
                 return Task.CompletedTask;
@@ -308,7 +322,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
             using var dbContext = CreateDbContext();
             var service = new LegacyExcelIntakeService(dbContext);
-            var analysis = service.Analyze(WorkbookPath, string.IsNullOrWhiteSpace(LegacySelectedSheet) ? null : LegacySelectedSheet);
+            var analysis = service.Analyze(LegacyWorkbookPath, string.IsNullOrWhiteSpace(LegacySelectedSheet) ? null : LegacySelectedSheet);
             ApplyLegacyAnalysis(analysis);
             StatusMessage = $"Đã dò sheet {analysis.SelectedSheet}, header dòng {analysis.HeaderRow}. Kiểm tra mapping trước khi nạp dòng.";
         }
@@ -327,14 +341,14 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         {
             using var dbContext = CreateDbContext();
             var service = new LegacyExcelIntakeService(dbContext);
-            var rows = service.ReadRows(WorkbookPath, BuildLegacyMapping());
+            var rows = service.ReadRows(LegacyWorkbookPath, BuildLegacyMapping());
             LegacyRows.Clear();
             foreach (var row in rows)
             {
                 LegacyRows.Add(new LegacyDraftRowItem(row));
             }
 
-            StatusMessage = $"Đã nạp {LegacyRows.Count} dòng nháp từ Excel khác mẫu. Có thể sửa trước khi tạo lô rà soát.";
+            StatusMessage = $"Đã nạp {LegacyRows.Count} dòng nháp từ Excel khác mẫu. Có thể sửa trước khi import khác mẫu.";
             StageLegacyExcelCommand.NotifyCanExecuteChanged();
         }
         catch (Exception ex)
@@ -349,23 +363,23 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     public async Task StageLegacyExcelAsync()
     {
         IsBusy = true;
-        StatusMessage = "Đang tạo lô rà soát từ Excel khác mẫu...";
+        StatusMessage = "Đang import Excel khác mẫu...";
 
         try
         {
             await using var dbContext = CreateDbContext();
             await EnsureDatabaseReadyAsync(dbContext);
             var batch = await new LegacyExcelIntakeService(dbContext).StageAsync(
-                WorkbookPath,
+                LegacyWorkbookPath,
                 LegacySelectedSheet,
                 LegacyRows.Select(row => row.ToDraftRow()));
             ImportWarningsReviewed = false;
             await RefreshAsync();
-            StatusMessage = $"Đã tạo lô rà soát Excel khác mẫu: {batch.TotalRows} dòng, {batch.WarningRows} cảnh báo, {batch.ConflictRows} nghi trùng.";
+            StatusMessage = $"Đã import Excel khác mẫu vào lô rà soát: {batch.TotalRows} dòng, {batch.WarningRows} cảnh báo, {batch.ConflictRows} nghi trùng.";
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Không tạo được lô rà soát Excel khác mẫu: {ex.Message}";
+            StatusMessage = $"Không import được Excel khác mẫu: {ex.Message}";
         }
         finally
         {
@@ -388,8 +402,25 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     [RelayCommand(CanExecute = nameof(CanCommitLatestReviewedBatch))]
     public async Task CommitLatestReviewedBatchAsync()
     {
+        await CommitLatestReviewedBatchAsync(null, "import");
+    }
+
+    [RelayCommand(CanExecute = nameof(CanCommitLatestReviewedBatch))]
+    public async Task CommitLatestTemplateBatchAsync()
+    {
+        await CommitLatestReviewedBatchAsync("OFFICIAL_TEMPLATE", "template chính thức");
+    }
+
+    [RelayCommand(CanExecute = nameof(CanCommitLatestReviewedBatch))]
+    public async Task CommitLatestLegacyBatchAsync()
+    {
+        await CommitLatestReviewedBatchAsync("LEGACY_EXCEL", "Excel khác mẫu");
+    }
+
+    private async Task CommitLatestReviewedBatchAsync(string? sourceType, string label)
+    {
         IsBusy = true;
-        StatusMessage = "Đang commit lô đã rà soát...";
+        StatusMessage = $"Đang commit lô {label}...";
 
         try
         {
@@ -397,11 +428,12 @@ public sealed partial class MainWindowViewModel : ViewModelBase
             await EnsureDatabaseReadyAsync(dbContext);
             var batch = (await dbContext.ImportBatches.ToListAsync())
                 .Where(item => item.Status == "PENDING")
+                .Where(item => sourceType is null || item.SourceType == sourceType)
                 .OrderByDescending(item => item.StartedAt)
                 .FirstOrDefault();
             if (batch is null)
             {
-                StatusMessage = "Không có lô import đang chờ commit.";
+                StatusMessage = $"Không có lô {label} đang chờ commit.";
                 return;
             }
 
@@ -414,11 +446,11 @@ public sealed partial class MainWindowViewModel : ViewModelBase
             await new OfficialTemplateImportPipeline(dbContext, BackupDirectory()).CommitReviewedAsync(batch.Id);
             ImportWarningsReviewed = false;
             await RefreshAsync();
-            StatusMessage = "Đã commit lô import đã rà soát.";
+            StatusMessage = $"Đã commit lô {label}.";
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Không commit được lô import: {ex.Message}";
+            StatusMessage = $"Không commit được lô {label}: {ex.Message}";
         }
         finally
         {
@@ -429,7 +461,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     [RelayCommand(CanExecute = nameof(CanExport))]
     public async Task ExportAsync()
     {
-        if (!File.Exists(WorkbookPath))
+        if (!File.Exists(ExportTemplatePath))
         {
             StatusMessage = "Không tìm thấy file template để xuất.";
             return;
@@ -445,7 +477,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
             var missingCitizenIdCount = await dbContext.QuanNhan
                 .CountAsync(person => person.DeletedAt == null && person.CitizenIdNormalized == null);
             var count = await new OfficialTemplateExporter(dbContext)
-                .ExportAsync(WorkbookPath, ExportPath, overwrite: true);
+                .ExportAsync(ExportTemplatePath, ExportPath, overwrite: true);
             StatusMessage = missingCitizenIdCount == 0
                 ? $"Đã xuất {count} hồ sơ vào template chính thức."
                 : $"Đã xuất {count} hồ sơ. Cảnh báo: {missingCitizenIdCount} hồ sơ thiếu CCCD được xuất trống.";
@@ -536,7 +568,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
                 .FirstOrDefault();
             LatestBatch = latest is null
                 ? "Chưa có dữ liệu"
-                : $"{latest.Status}: tạo {latest.SuccessRows}, bỏ qua {latest.SkippedRows}, lỗi {latest.ErrorRows}";
+                : $"{LabelImportSource(latest.SourceType)} | {latest.Status}: tạo {latest.SuccessRows}, bỏ qua {latest.SkippedRows}, lỗi {latest.ErrorRows}";
             IssueSummary = latest is null
                 ? "Chưa có kết quả rà soát."
                 : await BuildIssueSummaryAsync(dbContext, latest.Id);
@@ -681,13 +713,13 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     {
         try
         {
-            if (!File.Exists(WorkbookPath))
+            if (!File.Exists(ExportTemplatePath))
             {
-                StatusMessage = "Không tìm thấy file Excel để nạp cột.";
+                StatusMessage = "Không tìm thấy template chính thức để nạp cột.";
                 return Task.CompletedTask;
             }
 
-            var inspection = OfficialTemplateDetector.Inspect(WorkbookPath);
+            var inspection = OfficialTemplateDetector.Inspect(ExportTemplatePath);
             ManualTemplateFields.Clear();
             foreach (var header in inspection.Sheet("1.Thông tin chung").Headers
                          .Where(header => !header.IsHidden && !IsCoreManualColumn(header.ColumnNumber)))
@@ -809,7 +841,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
     private bool CanLoadManualTemplateFields()
     {
-        return !string.IsNullOrWhiteSpace(WorkbookPath);
+        return !string.IsNullOrWhiteSpace(ExportTemplatePath);
     }
 
     private bool CanReviewImport()
@@ -819,13 +851,13 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
     private bool CanAnalyzeLegacyExcel()
     {
-        return !IsBusy && !string.IsNullOrWhiteSpace(WorkbookPath);
+        return !IsBusy && !string.IsNullOrWhiteSpace(LegacyWorkbookPath);
     }
 
     private bool CanLoadLegacyRows()
     {
         return !IsBusy &&
-               File.Exists(WorkbookPath) &&
+               File.Exists(LegacyWorkbookPath) &&
                !string.IsNullOrWhiteSpace(LegacySelectedSheet) &&
                LegacyHeaderRow > 0 &&
                LegacyFullNameColumn is not null;
@@ -859,7 +891,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     private bool CanExport()
     {
         return CanUseDatabase() &&
-               !string.IsNullOrWhiteSpace(WorkbookPath) &&
+               !string.IsNullOrWhiteSpace(ExportTemplatePath) &&
                !string.IsNullOrWhiteSpace(ExportPath);
     }
 
@@ -1044,6 +1076,16 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         };
     }
 
+    private static string LabelImportSource(string sourceType)
+    {
+        return sourceType switch
+        {
+            "OFFICIAL_TEMPLATE" => "Template chính thức",
+            "LEGACY_EXCEL" => "Excel khác mẫu",
+            _ => sourceType
+        };
+    }
+
     private static string LabelBackupStatus(string status)
     {
         return status switch
@@ -1083,6 +1125,13 @@ public sealed partial class MainWindowViewModel : ViewModelBase
                     $"Nguồn ngoài / {ReadString(cell, "header") ?? "Trường"}",
                     ReadString(cell, "value")!)));
         }
+
+        AddLegacyField(fields, document.RootElement, "Ngày/năm sinh nguồn ngoài", "legacy_birth_raw");
+        AddLegacyField(fields, document.RootElement, "Địa chỉ nguồn ngoài", "legacy_current_address_raw");
+        AddLegacyField(fields, document.RootElement, "Số điện thoại nguồn ngoài", "legacy_phone_raw");
+        AddLegacyField(fields, document.RootElement, "Cấp bậc nguồn ngoài", "legacy_rank_raw");
+        AddLegacyField(fields, document.RootElement, "Chức vụ nguồn ngoài", "legacy_title_raw");
+        AddLegacyField(fields, document.RootElement, "Đơn vị cũ nguồn ngoài", "legacy_former_unit_raw");
 
         return fields;
     }
@@ -1137,10 +1186,21 @@ public sealed partial class MainWindowViewModel : ViewModelBase
             })
             .ToArray();
 
-        return JsonSerializer.Serialize(new Dictionary<string, object?>
+        var root = string.IsNullOrWhiteSpace(SelectedPerson?.SourceRawJson)
+            ? new JsonObject()
+            : JsonNode.Parse(SelectedPerson.SourceRawJson)?.AsObject() ?? new JsonObject();
+
+        root["sheet1_cells"] = JsonSerializer.SerializeToNode(cells);
+        return root.ToJsonString();
+    }
+
+    private static void AddLegacyField(List<TemplateFieldItem> fields, JsonElement root, string label, string propertyName)
+    {
+        var value = ReadString(root, propertyName);
+        if (!string.IsNullOrWhiteSpace(value))
         {
-            ["sheet1_cells"] = cells
-        });
+            fields.Add(new TemplateFieldItem(label, value));
+        }
     }
 
     private static string LabelTemplateField(string? row6, string? row7, string? fallback)

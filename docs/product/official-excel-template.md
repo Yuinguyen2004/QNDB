@@ -66,6 +66,20 @@ Hidden columns are live template fields, especially code columns paired with vis
 - Canonical column mapping must combine row 6 and row 7 headers.
 - Lookup validation sources point into `DuLieuThamChieu` and `DataSelect`; the app should extract lookup items from those sheets before validating imported values.
 
+## Legacy Excel Export Mapping
+
+Excel khác mẫu rows preserve their original columns in `quan_nhan.source_raw_json`. When exported into the official sheet 1 template, only legacy fields with a known official target are written:
+
+| Legacy field | Official sheet 1 column |
+| --- | --- |
+| Birth year/date | `E` |
+| Current address detail | `AF` |
+| Rank | `AS` |
+| Title | `AU` |
+| Former unit | `AW` |
+
+Phone numbers are preserved in `source_raw_json` but are not exported to sheet 1 because the official sheet 1 template has no phone-number column.
+
 ## Phase 1 Verification
 
 Template foundation is not done until checks can prove:

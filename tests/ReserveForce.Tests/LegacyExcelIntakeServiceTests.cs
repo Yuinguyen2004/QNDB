@@ -41,6 +41,31 @@ public sealed class LegacyExcelIntakeServiceTests
     }
 
     [Fact]
+    public async Task AnalyzeFallsBackWhenPreviousSheetDoesNotExist()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync();
+        var workbookPath = CreateLegacyWorkbook();
+
+        var analysis = new LegacyExcelIntakeService(database.Context)
+            .Analyze(workbookPath, "1.Thông tin chung");
+
+        Assert.Equal("1.DANH SÁCH TỔNG", analysis.SelectedSheet);
+        Assert.Equal(4, analysis.HeaderRow);
+    }
+
+    [Fact]
+    public async Task AnalyzeChoosesFirstVisibleSheet()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync();
+        var workbookPath = CreateLegacyWorkbook(hiddenFirstSheet: true);
+
+        var analysis = new LegacyExcelIntakeService(database.Context).Analyze(workbookPath, "ẨN");
+
+        Assert.Equal("1.DANH SÁCH TỔNG", analysis.SelectedSheet);
+        Assert.DoesNotContain("ẨN", analysis.Sheets);
+    }
+
+    [Fact]
     public async Task DetectsSoftDuplicateByNameBirthAndAddress()
     {
         await using var database = await SqliteTestDatabase.CreateAsync();
@@ -108,10 +133,14 @@ public sealed class LegacyExcelIntakeServiceTests
         Assert.Equal(2, await database.Context.QuanNhan.CountAsync());
     }
 
-    private static string CreateLegacyWorkbook()
+    private static string CreateLegacyWorkbook(bool hiddenFirstSheet = false)
     {
         var path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.xlsx");
         using var workbook = new XLWorkbook();
+        if (hiddenFirstSheet)
+        {
+            workbook.Worksheets.Add("ẨN").Visibility = XLWorksheetVisibility.Hidden;
+        }
         var sheet = workbook.Worksheets.Add("1.DANH SÁCH TỔNG");
         sheet.Cell(1, 1).Value = "PHỤ LỤC";
         sheet.Cell(4, 1).Value = "TT";

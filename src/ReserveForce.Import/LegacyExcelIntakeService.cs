@@ -12,13 +12,18 @@ public sealed class LegacyExcelIntakeService(ReserveForceDbContext dbContext)
     public LegacyExcelAnalysis Analyze(string workbookPath, string? sheetName = null)
     {
         using var workbook = new XLWorkbook(workbookPath);
-        var sheets = workbook.Worksheets.Select(sheet => sheet.Name).ToArray();
+        var sheets = workbook.Worksheets
+            .Where(sheet => sheet.Visibility == XLWorksheetVisibility.Visible)
+            .Select(sheet => sheet.Name)
+            .ToArray();
         if (sheets.Length == 0)
         {
-            throw new InvalidDataException("Workbook has no sheets.");
+            throw new InvalidDataException("Workbook has no visible sheets.");
         }
 
-        var selectedSheet = string.IsNullOrWhiteSpace(sheetName) ? sheets[0] : sheetName;
+        var selectedSheet = string.IsNullOrWhiteSpace(sheetName) || !sheets.Contains(sheetName)
+            ? sheets[0]
+            : sheetName;
         var sheet = workbook.Worksheet(selectedSheet);
         var headerRow = DetectHeaderRow(sheet);
         var headers = ReadHeaders(sheet, headerRow);
@@ -221,7 +226,12 @@ public sealed class LegacyExcelIntakeService(ReserveForceDbContext dbContext)
             ["sheet1_cells"] = new object?[]
             {
                 new { column_number = 2, column_letter = "B", header = "CCCD", row6 = "CCCD", row7 = "", is_required = false, is_hidden = false, value = Clean(row.CitizenId) },
-                new { column_number = 6, column_letter = "F", header = "Họ và tên", row6 = "Họ và tên", row7 = "", is_required = true, is_hidden = false, value = Clean(row.FullName) }
+                new { column_number = 5, column_letter = "E", header = "Ngày tháng năm sinh", row6 = "Ngày tháng năm sinh", row7 = "", is_required = false, is_hidden = false, value = Clean(row.Birth) },
+                new { column_number = 6, column_letter = "F", header = "Họ và tên", row6 = "Họ và tên", row7 = "", is_required = true, is_hidden = false, value = Clean(row.FullName) },
+                new { column_number = 32, column_letter = "AF", header = "Nơi ở hiện tại / Chi tiết", row6 = "Nơi ở hiện tại", row7 = "Chi tiết", is_required = false, is_hidden = false, value = Clean(row.CurrentAddress) },
+                new { column_number = 45, column_letter = "AS", header = "Cấp bậc trước khi xuất ngũ", row6 = "Cấp bậc trước khi xuất ngũ", row7 = "", is_required = false, is_hidden = false, value = Clean(row.Rank) },
+                new { column_number = 47, column_letter = "AU", header = "Chức vụ trước khi xuất ngũ", row6 = "Chức vụ trước khi xuất ngũ", row7 = "", is_required = false, is_hidden = false, value = Clean(row.Title) },
+                new { column_number = 49, column_letter = "AW", header = "Đơn vị trước khi xuất ngũ", row6 = "Đơn vị trước khi xuất ngũ", row7 = "", is_required = false, is_hidden = false, value = Clean(row.FormerUnit) }
             },
             ["legacy_cells"] = row.Cells.Select(cell => new
             {

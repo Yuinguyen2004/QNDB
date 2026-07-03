@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using ReserveForce.App.ViewModels;
 using ReserveForce.Data;
 using ReserveForce.Import;
+using ReserveForce.Template;
 
 namespace ReserveForce.Tests;
 
@@ -89,6 +90,7 @@ public sealed class MainWindowViewModelTests
         Assert.Equal(1, viewModel.BackupCount);
         Assert.Equal(1, viewModel.AuditCount);
         Assert.Equal("Đã cập nhật tổng quan.", viewModel.StatusMessage);
+        Assert.Contains("Template chính thức", viewModel.LatestBatch);
         Assert.Contains("IMPORTED", viewModel.LatestBatch);
         Assert.Equal("Không có lỗi hoặc cảnh báo.", viewModel.IssueSummary);
         Assert.Equal("Chưa có lần phục hồi nào.", viewModel.LatestRestore);
@@ -203,6 +205,33 @@ public sealed class MainWindowViewModelTests
             field => field.Name == "Quê quán / Tỉnh thành" && field.Value == "Hà Nội");
         Assert.DoesNotContain(viewModel.SelectedPerson.TemplateFields,
             field => field.Name == "Mã hạng dự bị");
+    }
+
+    [Fact]
+    public async Task SelectedPersonExposesTopLevelLegacyFields()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync(TestPassphrase);
+        database.Context.QuanNhan.Add(new QuanNhan
+        {
+            FullName = "LEGACY PERSON",
+            FullNameNormalized = "LEGACY PERSON",
+            SourceRawJson = """
+                            {
+                                "legacy_phone_raw": "0900000000",
+                                "legacy_birth_raw": "1950"
+                            }
+                            """
+        });
+        await database.Context.SaveChangesAsync();
+        var viewModel = ViewModelFor(database);
+
+        await viewModel.RefreshAsync();
+        viewModel.SelectedPerson = viewModel.People.Single();
+
+        Assert.Contains(viewModel.SelectedPerson.TemplateFields,
+            field => field.Name == "Số điện thoại nguồn ngoài" && field.Value == "0900000000");
+        Assert.Contains(viewModel.SelectedPerson.TemplateFields,
+            field => field.Name == "Ngày/năm sinh nguồn ngoài" && field.Value == "1950");
     }
 
     [Fact]
@@ -421,13 +450,33 @@ public sealed class MainWindowViewModelTests
         Assert.Equal(0, await database.Context.QuanNhan.CountAsync());
         Assert.Equal("PENDING", (await database.Context.ImportBatches.SingleAsync()).Status);
 
-        await viewModel.CommitLatestReviewedBatchAsync();
+        await viewModel.CommitLatestTemplateBatchAsync();
         database.Context.ChangeTracker.Clear();
 
-        Assert.Equal("Đã commit lô import đã rà soát.", viewModel.StatusMessage);
+        Assert.Equal("Đã commit lô template chính thức.", viewModel.StatusMessage);
         Assert.Equal("IMPORTED", (await database.Context.ImportBatches.SingleAsync()).Status);
         Assert.Equal(285, await database.Context.QuanNhan.CountAsync());
         Assert.Contains(viewModel.Backups, backup => backup.Type == "BEFORE_IMPORT");
+    }
+
+    [Fact]
+    public async Task TemplateCommitDoesNotCommitLegacyBatch()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync(TestPassphrase);
+        database.Context.ImportBatches.Add(new ImportBatch
+        {
+            SourceType = "LEGACY_EXCEL",
+            Status = "PENDING",
+            StartedAt = DateTimeOffset.UtcNow
+        });
+        await database.Context.SaveChangesAsync();
+        var viewModel = ViewModelFor(database);
+
+        await viewModel.CommitLatestTemplateBatchAsync();
+        database.Context.ChangeTracker.Clear();
+
+        Assert.Equal("Không có lô template chính thức đang chờ commit.", viewModel.StatusMessage);
+        Assert.Equal("PENDING", (await database.Context.ImportBatches.SingleAsync()).Status);
     }
 
     [Fact]
@@ -467,7 +516,7 @@ public sealed class MainWindowViewModelTests
     {
         await using var database = await SqliteTestDatabase.CreateAsync(TestPassphrase);
         var viewModel = ViewModelFor(database);
-        viewModel.WorkbookPath = WorkbookPath;
+        viewModel.ExportTemplatePath = WorkbookPath;
 
         await viewModel.LoadManualTemplateFieldsAsync();
         var jobField = viewModel.ManualTemplateFields.Single(field => field.Name == "Nghề nghiệp hiện nay");
@@ -486,6 +535,43 @@ public sealed class MainWindowViewModelTests
         Assert.Equal("LDPT", savedJob.GetProperty("value").GetString());
         Assert.DoesNotContain(document.RootElement.GetProperty("sheet1_cells").EnumerateArray(),
             cell => cell.GetProperty("column_number").GetInt32() is 1 or 2 or 6);
+    }
+
+    [Fact]
+    public async Task ManualEditPreservesLegacySourceMetadata()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync(TestPassphrase);
+        database.Context.QuanNhan.Add(new QuanNhan
+        {
+            FullName = "LEGACY PERSON",
+            FullNameNormalized = "LEGACY PERSON",
+            SourceRawJson = """
+                            {
+                                "source_type": "LEGACY_EXCEL",
+                                "legacy_phone_raw": "0900000000",
+                                "legacy_cells": [
+                                    {"header": "Số điện thoại", "value": "0900000000"}
+                                ],
+                                "sheet1_cells": [
+                                    {"column_number": 45, "column_letter": "AS", "header": "Cấp bậc", "row6": "Cấp bậc", "row7": "", "is_required": false, "is_hidden": false, "value": "Đại tá"}
+                                ]
+                            }
+                            """
+        });
+        await database.Context.SaveChangesAsync();
+        var viewModel = ViewModelFor(database);
+
+        await viewModel.RefreshAsync();
+        viewModel.SelectedPerson = viewModel.People.Single();
+        viewModel.ManualTemplateFields.Single().Value = "Thượng tá";
+        await viewModel.SavePersonAsync();
+        database.Context.ChangeTracker.Clear();
+
+        using var document = JsonDocument.Parse((await database.Context.QuanNhan.SingleAsync()).SourceRawJson!);
+        Assert.Equal("LEGACY_EXCEL", document.RootElement.GetProperty("source_type").GetString());
+        Assert.Equal("0900000000", document.RootElement.GetProperty("legacy_phone_raw").GetString());
+        Assert.Equal("0900000000", document.RootElement.GetProperty("legacy_cells")[0].GetProperty("value").GetString());
+        Assert.Equal("Thượng tá", document.RootElement.GetProperty("sheet1_cells")[0].GetProperty("value").GetString());
     }
 
     [Fact]
@@ -512,22 +598,22 @@ public sealed class MainWindowViewModelTests
     {
         await using var database = await SqliteTestDatabase.CreateAsync(TestPassphrase);
         var viewModel = ViewModelFor(database);
-        viewModel.WorkbookPath = CreateLegacyWorkbook();
+        viewModel.LegacyWorkbookPath = CreateLegacyWorkbook();
 
         await viewModel.AnalyzeLegacyExcelAsync();
         await viewModel.LoadLegacyRowsAsync();
         viewModel.LegacyRows.Single().CitizenId = string.Empty;
         await viewModel.StageLegacyExcelAsync();
-        await viewModel.CommitLatestReviewedBatchAsync();
+        await viewModel.CommitLatestLegacyBatchAsync();
 
         Assert.Contains("Đánh dấu đã xem cảnh báo", viewModel.StatusMessage);
         Assert.Equal(0, await database.Context.QuanNhan.CountAsync());
 
         viewModel.ImportWarningsReviewed = true;
-        await viewModel.CommitLatestReviewedBatchAsync();
+        await viewModel.CommitLatestLegacyBatchAsync();
         database.Context.ChangeTracker.Clear();
 
-        Assert.Equal("Đã commit lô import đã rà soát.", viewModel.StatusMessage);
+        Assert.Equal("Đã commit lô Excel khác mẫu.", viewModel.StatusMessage);
         Assert.Single(await database.Context.QuanNhan.ToListAsync());
     }
 
@@ -556,12 +642,34 @@ public sealed class MainWindowViewModelTests
         await database.Context.SaveChangesAsync();
         var viewModel = ViewModelFor(database);
         viewModel.WorkbookPath = WorkbookPath;
+        viewModel.ExportTemplatePath = WorkbookPath;
         viewModel.ExportPath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.xlsx");
 
         await viewModel.ExportAsync();
 
         Assert.Contains("thiếu CCCD", viewModel.StatusMessage);
+        using var workbook = new XLWorkbook(viewModel.ExportPath);
+        Assert.Equal(string.Empty, workbook.Worksheet("1.Thông tin chung").Cell(8, 2).GetString());
         File.Delete(viewModel.ExportPath);
+    }
+
+    [OfficialWorkbookFact]
+    public async Task ExportUsesSeparateOfficialTemplatePath()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync(TestPassphrase);
+        database.Context.QuanNhan.Add(Person("LEGACY IMPORTED", "123456780001"));
+        await database.Context.SaveChangesAsync();
+        var viewModel = ViewModelFor(database);
+        viewModel.LegacyWorkbookPath = CreateLegacyWorkbook();
+        viewModel.ExportTemplatePath = WorkbookPath;
+        viewModel.ExportPath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.xlsx");
+
+        await viewModel.ExportAsync();
+
+        Assert.Equal("Đã xuất 1 hồ sơ vào template chính thức.", viewModel.StatusMessage);
+        Assert.True(OfficialTemplateDetector.IsOfficialTemplate(viewModel.ExportPath));
+        File.Delete(viewModel.ExportPath);
+        File.Delete(viewModel.LegacyWorkbookPath);
     }
 
     private static async Task WaitForPreflightAsync(MainWindowViewModel viewModel)

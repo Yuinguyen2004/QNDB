@@ -24,6 +24,11 @@ public static class ShowcaseCli
 
         var databasePath = options.GetValueOrDefault("--database", "data/qndb-showcase.db");
         var passphrase = options.GetValueOrDefault("--passphrase");
+        if (string.IsNullOrWhiteSpace(passphrase))
+        {
+            Console.Error.WriteLine("Thiếu --passphrase. Database QNDB luôn được mã hóa.");
+            return 2;
+        }
 
         await using var dbContext = CreateDbContext(databasePath, passphrase);
         await EnsureDatabaseReadyAsync(dbContext, databasePath, cancellationToken);
@@ -510,20 +515,20 @@ public static class ShowcaseCli
     {
         Console.WriteLine("Quản lý Quân nhân Dự bị - MVP");
         Console.WriteLine("Lệnh:");
-        Console.WriteLine("  import --workbook <file.xlsx> [--review-only] [--database data/qndb-showcase.db] [--backup-dir data/backups]");
-        Console.WriteLine("  commit --batch-id <id> --confirm [--database data/qndb-showcase.db] [--backup-dir data/backups]");
-        Console.WriteLine("  resolve-conflict --conflict-id <id> --action <KEEP_EXISTING|UPDATE_FROM_IMPORT|SKIP_IMPORT_ROW> [--database data/qndb-showcase.db]");
-        Console.WriteLine("  person-create --name <họ-tên> [--citizen-id <cccd>] [--database data/qndb-showcase.db]");
-        Console.WriteLine("  person-update --id <id> --name <họ-tên> [--citizen-id <cccd>] [--database data/qndb-showcase.db]");
-        Console.WriteLine("  person-delete --id <id> [--database data/qndb-showcase.db]");
-        Console.WriteLine("  person-restore --id <id> [--database data/qndb-showcase.db]");
-        Console.WriteLine("  backup [--database data/qndb-showcase.db] [--backup-dir data/backups]");
-        Console.WriteLine("  restore (--backup-id <id> | --backup-file <file.rfbackup>) --confirm [--database data/qndb-showcase.db] [--backup-dir data/backups]");
-        Console.WriteLine("  export --template <template.xlsx> --output <output.xlsx> [--database data/qndb-showcase.db]");
+        Console.WriteLine("  import --workbook <file.xlsx> --passphrase <mật-khẩu> [--review-only] [--database data/qndb-showcase.db] [--backup-dir data/backups]");
+        Console.WriteLine("  commit --batch-id <id> --confirm --passphrase <mật-khẩu> [--database data/qndb-showcase.db] [--backup-dir data/backups]");
+        Console.WriteLine("  resolve-conflict --conflict-id <id> --action <KEEP_EXISTING|UPDATE_FROM_IMPORT|SKIP_IMPORT_ROW> --passphrase <mật-khẩu> [--database data/qndb-showcase.db]");
+        Console.WriteLine("  person-create --name <họ-tên> --passphrase <mật-khẩu> [--citizen-id <cccd>] [--database data/qndb-showcase.db]");
+        Console.WriteLine("  person-update --id <id> --name <họ-tên> --passphrase <mật-khẩu> [--citizen-id <cccd>] [--database data/qndb-showcase.db]");
+        Console.WriteLine("  person-delete --id <id> --passphrase <mật-khẩu> [--database data/qndb-showcase.db]");
+        Console.WriteLine("  person-restore --id <id> --passphrase <mật-khẩu> [--database data/qndb-showcase.db]");
+        Console.WriteLine("  backup --passphrase <mật-khẩu> [--database data/qndb-showcase.db] [--backup-dir data/backups]");
+        Console.WriteLine("  restore (--backup-id <id> | --backup-file <file.rfbackup>) --confirm --passphrase <mật-khẩu> [--database data/qndb-showcase.db] [--backup-dir data/backups]");
+        Console.WriteLine("  export --template <template.xlsx> --output <output.xlsx> --passphrase <mật-khẩu> [--database data/qndb-showcase.db]");
         Console.WriteLine("  fake-workbook --template <template.xlsx> --output <fake.xlsx>");
-        Console.WriteLine("  people [--search <text-or-last4>] [--limit <1-50>] [--database data/qndb-showcase.db]");
-        Console.WriteLine("  status [--database data/qndb-showcase.db]");
-        Console.WriteLine("  backups [--database data/qndb-showcase.db]");
-        Console.WriteLine("  Thêm --passphrase <mật-khẩu> cho các lệnh mở database mã hóa.");
+        Console.WriteLine("  people --passphrase <mật-khẩu> [--search <text-or-last4>] [--limit <1-50>] [--database data/qndb-showcase.db]");
+        Console.WriteLine("  status --passphrase <mật-khẩu> [--database data/qndb-showcase.db]");
+        Console.WriteLine("  backups --passphrase <mật-khẩu> [--database data/qndb-showcase.db]");
+        Console.WriteLine("  Các lệnh mở database bắt buộc có --passphrase vì dữ liệu QNDB luôn được mã hóa.");
     }
 }

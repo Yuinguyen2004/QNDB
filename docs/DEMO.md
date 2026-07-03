@@ -17,14 +17,16 @@ The package includes the Windows app, CLI, `training/qndb-pilot-fake.xlsx`, `REA
 ## Demo Flow
 
 1. Run `ReserveForce.App.exe`.
-2. Choose `training/qndb-pilot-fake.xlsx`.
-3. Choose a local SQLite database path under `data`.
-4. Enter a user-chosen passphrase every time the database is opened.
-5. Review the workbook before commit.
-6. Commit the reviewed batch when ready.
+2. Choose a local SQLite database path under `data`.
+3. Enter a user-chosen passphrase every time the database is opened.
+4. For official-template import, set `File nhập template` to `training/qndb-pilot-fake.xlsx`, review the workbook, then use `Commit template` when ready.
+5. For legacy workbook import, set `File khác mẫu`, run column detection/mapping, import the draft rows, then use `Commit khác mẫu` when ready.
+6. For export, set `Template xuất` to an official template workbook and `File xuất` to the output copy.
 7. Review aggregate counts, issue counts, personnel list/search, edit, soft delete/restore, backup, restore, and export.
 
 ## CLI Smoke
+
+These commands use a placeholder passphrase for package smoke/dev checks. For real unit data, prefer the desktop app and avoid putting the real passphrase in shared shell history or logs.
 
 ```powershell
 .\ReserveForce.Cli.exe import --workbook training\qndb-pilot-fake.xlsx --database data\qndb-pilot.db --passphrase <passphrase> --review-only

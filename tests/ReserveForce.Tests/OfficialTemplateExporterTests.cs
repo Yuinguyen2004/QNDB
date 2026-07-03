@@ -129,6 +129,84 @@ public sealed class OfficialTemplateExporterTests
         }
     }
 
+    [OfficialWorkbookFact]
+    public async Task ExportsLegacySourceFieldsIntoOfficialTemplateColumns()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync();
+        database.Context.QuanNhan.Add(new QuanNhan
+        {
+            FullName = "LEGACY PERSON",
+            FullNameNormalized = "LEGACY PERSON",
+            SourceRawJson = """
+                            {
+                                "source_type": "LEGACY_EXCEL",
+                                "full_name_raw": "LEGACY PERSON",
+                                "legacy_birth_raw": "1950",
+                                "legacy_current_address_raw": "1 Test, phường Nhiêu Lộc",
+                                "legacy_phone_raw": "0900000000",
+                                "legacy_rank_raw": "Đại tá",
+                                "legacy_title_raw": "Trưởng phòng",
+                                "legacy_former_unit_raw": "Đơn vị cũ"
+                            }
+                            """
+        });
+        await database.Context.SaveChangesAsync();
+
+        var outputPath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.xlsx");
+
+        try
+        {
+            await new OfficialTemplateExporter(database.Context).ExportAsync(WorkbookPath, outputPath);
+
+            using var workbook = new XLWorkbook(outputPath);
+            var sheet = workbook.Worksheet("1.Thông tin chung");
+            Assert.Equal("1950", sheet.Cell(8, 5).GetString());
+            Assert.Equal("LEGACY PERSON", sheet.Cell(8, 6).GetString());
+            Assert.Equal("1 Test, phường Nhiêu Lộc", sheet.Cell(8, 32).GetString());
+            Assert.Equal("Đại tá", sheet.Cell(8, 45).GetString());
+            Assert.Equal("Trưởng phòng", sheet.Cell(8, 47).GetString());
+            Assert.Equal("Đơn vị cũ", sheet.Cell(8, 49).GetString());
+        }
+        finally
+        {
+            File.Delete(outputPath);
+        }
+    }
+
+    [OfficialWorkbookFact]
+    public async Task LegacyFallbackDoesNotOverrideSheetOneCells()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync();
+        database.Context.QuanNhan.Add(new QuanNhan
+        {
+            FullName = "LEGACY PERSON",
+            FullNameNormalized = "LEGACY PERSON",
+            SourceRawJson = """
+                            {
+                                "legacy_rank_raw": "Đại tá cũ",
+                                "sheet1_cells": [
+                                    {"column_number": 45, "value": "Thượng tá mới"}
+                                ]
+                            }
+                            """
+        });
+        await database.Context.SaveChangesAsync();
+
+        var outputPath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.xlsx");
+
+        try
+        {
+            await new OfficialTemplateExporter(database.Context).ExportAsync(WorkbookPath, outputPath);
+
+            using var workbook = new XLWorkbook(outputPath);
+            Assert.Equal("Thượng tá mới", workbook.Worksheet("1.Thông tin chung").Cell(8, 45).GetString());
+        }
+        finally
+        {
+            File.Delete(outputPath);
+        }
+    }
+
     private static string Sha256(string path)
     {
         using var stream = File.OpenRead(path);

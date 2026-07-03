@@ -48,14 +48,15 @@ Yêu cầu:
 
 Chạy UI:
 1. Mở ReserveForce.App.exe.
-2. Chọn workbook training\qndb-pilot-fake.xlsx.
-3. Chọn database trong thư mục data, ví dụ data\qndb-pilot.db.
-4. Nhập passphrase do người dùng đặt. Cần nhập lại passphrase này ở mỗi lần mở database.
-5. Bấm "Rà soát" để xem lỗi/cảnh báo/xung đột trước khi commit.
-6. Bấm "Commit lô đã rà soát" khi muốn ghi dữ liệu.
+2. Chọn database trong thư mục data, ví dụ data\qndb-pilot.db.
+3. Nhập passphrase do người dùng đặt. Cần nhập lại passphrase này ở mỗi lần mở database.
+4. Nếu nhập template chính thức, chọn training\qndb-pilot-fake.xlsx ở ô "File nhập template", bấm "Rà soát", rồi bấm "Commit template" khi muốn ghi dữ liệu.
+5. Nếu nhập Excel khác mẫu, chọn workbook ở ô "File khác mẫu", bấm dò cột, rà lại mapping/dòng nháp, rồi bấm "Commit khác mẫu" khi muốn ghi dữ liệu.
+6. Khi xuất dữ liệu, chọn workbook chính thức ở ô "Template xuất" và chọn nơi lưu bản xuất ở ô "File xuất".
 7. Dùng tìm kiếm, sửa hồ sơ, ẩn/khôi phục, backup, restore, export theo nhu cầu pilot.
 
 Smoke CLI trong PowerShell:
+  Các lệnh này dùng passphrase placeholder cho smoke/dev. Với dữ liệu thật, ưu tiên app desktop và không ghi passphrase thật vào lịch sử shell/log dùng chung.
   .\ReserveForce.Cli.exe import --workbook training\qndb-pilot-fake.xlsx --database data\qndb-pilot.db --passphrase <passphrase> --review-only
   .\ReserveForce.Cli.exe people --database data\qndb-pilot.db --passphrase <passphrase> --limit 1
   .\ReserveForce.Cli.exe backup --database data\qndb-pilot.db --passphrase <passphrase>
@@ -85,6 +86,7 @@ Artifacts:
 - training/qndb-pilot-fake.xlsx
 
 Smoke commands:
+- Use the placeholder passphrase only for package smoke/dev checks. Do not put a real unit passphrase in shared shell history or logs.
 - .\\ReserveForce.Cli.exe import --workbook training\\qndb-pilot-fake.xlsx --database data\\qndb-pilot.db --passphrase <passphrase> --review-only
 - .\\ReserveForce.Cli.exe people --database data\\qndb-pilot.db --passphrase <passphrase> --limit 1
 - .\\ReserveForce.Cli.exe backup --database data\\qndb-pilot.db --passphrase <passphrase>

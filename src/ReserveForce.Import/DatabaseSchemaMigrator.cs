@@ -19,6 +19,16 @@ public sealed class DatabaseSchemaMigrator(
         var existingVersion = await ReadSchemaVersionAsync(cancellationToken);
         if (existingVersion is null)
         {
+            if (!created)
+            {
+                var preVersionBackup = await new ManualBackupService(dbContext, backupDirectory)
+                    .CreateBeforeMigrationAsync(cancellationToken);
+                await AddDeletedAtColumnAsync(cancellationToken);
+                await AddSourceRawJsonColumnAsync(cancellationToken);
+                await WriteSchemaVersionAsync(CurrentVersion, cancellationToken);
+                return new DatabaseMigrationResult(created, null, CurrentVersion, preVersionBackup.Id);
+            }
+
             await WriteSchemaVersionAsync(CurrentVersion, cancellationToken);
             return new DatabaseMigrationResult(created, null, CurrentVersion, null);
         }

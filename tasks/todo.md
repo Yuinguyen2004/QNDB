@@ -1,5 +1,82 @@
 # Todo
 
+## P0-P2 Legacy Follow-up Fix Plan
+
+- [x] Split official template import, legacy Excel import, export template, and export output paths in the UI.
+- [x] Replace ambiguous UI commit buttons with source-specific `Commit template` and `Commit khác mẫu`.
+- [x] Require CLI `--passphrase` before any database command opens or creates a database.
+- [x] Fix pre-versioned database migration so old DBs get missing columns before being marked current.
+- [x] Preserve legacy source metadata when editing a legacy-imported person.
+- [x] Make legacy export fallback fill only blank official cells, not overwrite `sheet1_cells`.
+- [x] Select the first visible sheet for legacy Excel analysis.
+- [x] Display import source type in the latest-batch summary.
+- [x] Refresh stale app/docs wording and add focused regression tests.
+
+## P0-P2 Legacy Follow-up Fix Review
+
+- UI now separates `File nhập template`, `File khác mẫu`, `Template xuất`, and `File xuất`.
+- `Commit template` only commits pending `OFFICIAL_TEMPLATE` batches; `Commit khác mẫu` only commits pending `LEGACY_EXCEL` batches.
+- CLI database commands now fail with exit code 2 when `--passphrase` is missing; `fake-workbook` remains DB-free.
+- Pre-versioned DBs with missing schema metadata now run column migrations and create a before-migration backup before writing the current schema version.
+- Legacy edit flow merges updated `sheet1_cells` into existing `source_raw_json`, preserving legacy cells, phone, source file/type, and other metadata.
+- Legacy export writes official fields for legacy rows and does not let fallback values overwrite canonical `sheet1_cells`.
+- Legacy analysis ignores hidden worksheets when choosing the default/fallback sheet.
+- Focused tests passed: `dotnet test ReserveForce.sln --filter "FullyQualifiedName~ShowcaseCliTests|FullyQualifiedName~DatabaseSchemaMigratorTests|FullyQualifiedName~LegacyExcelIntakeServiceTests|FullyQualifiedName~OfficialTemplateExporterTests|FullyQualifiedName~MainWindowViewModelTests"` passed 60 tests.
+- Full suite passed: `dotnet test ReserveForce.sln` passed 137 tests.
+- Avalonia launch smoke ran for 10 seconds with no stderr until timeout.
+- Security scan skipped because Harness has no present `security-scan` provider.
+- Docs/package guidance now names the separated official import, legacy import, export template, export output, `Commit template`, and `Commit khác mẫu` paths.
+
+## Legacy Excel Export Field Loss Plan
+
+- [x] Confirm legacy import stores birth/address/phone/rank/title/former unit outside official `sheet1_cells`.
+- [x] Inspect official sheet 1 columns before mapping legacy fields.
+- [x] Export legacy fields that have official sheet 1 targets.
+- [x] Add regression coverage for committed legacy source JSON export.
+- [x] Run focused tests and full test suite.
+
+## Legacy Excel Export Field Loss Review
+
+- Root cause: legacy rows stored name/CCCD in `sheet1_cells`, but birth/address/rank/title/former unit lived only in `legacy_*` keys; exporter only wrote `sheet1_cells`.
+- New legacy imports now store official export cells for birth E, current address detail AF, rank AS, title AU, and former unit AW.
+- Exporter also writes those `legacy_*` fields as a fallback so already-imported legacy rows export more than STT/name.
+- SĐT remains preserved in `source_raw_json`; official sheet 1 has no phone-number column to export into.
+- Focused tests passed: `dotnet test ReserveForce.sln --filter "FullyQualifiedName~OfficialTemplateExporterTests|FullyQualifiedName~LegacyExcelIntakeServiceTests|FullyQualifiedName~MainWindowViewModelTests"` passed 32 tests.
+- Full suite passed: `dotnet test ReserveForce.sln` passed 130 tests.
+
+## Export Template Path Bug Plan
+
+- [x] Trace export path usage after selecting a legacy Excel workbook.
+- [x] Split the official export template path from the current import workbook path.
+- [x] Add regression coverage for exporting after `WorkbookPath` points to a legacy workbook.
+- [x] Run focused tests and full test suite.
+
+## Export Template Path Bug Review
+
+- Root cause: export reused `WorkbookPath`, so after selecting an Excel khác mẫu file the exporter tried to copy that legacy workbook as the official template.
+- Added separate `ExportTemplatePath` and `Template xuất` picker; export now uses that path while imports continue to use `WorkbookPath`.
+- Added regression coverage proving export succeeds when `WorkbookPath` is legacy and `ExportTemplatePath` is official.
+- Focused tests passed: `dotnet test ReserveForce.sln --filter "FullyQualifiedName~MainWindowViewModelTests|FullyQualifiedName~OfficialTemplateExporterTests|FullyQualifiedName~LegacyExcelIntakeServiceTests"` passed 31 tests.
+- Full suite passed: `dotnet test ReserveForce.sln` passed 129 tests.
+
+## Legacy Excel Sheet Reselect Bug Plan
+
+- [x] Reproduce the reported path from code: stale official sheet selection is passed when a different legacy workbook is analyzed.
+- [x] Make legacy analysis ignore a requested sheet name that does not exist in the current workbook.
+- [x] Add focused regression coverage.
+- [x] Make the legacy Excel card show its import/commit actions clearly.
+- [x] Run focused tests and full test suite.
+
+## Legacy Excel Sheet Reselect Bug Review
+
+- Root cause: `Dò cột` reused the previous `LegacySelectedSheet`; after switching from an official workbook to a legacy workbook, the stale sheet `1.Thông tin chung` was passed into analysis.
+- `LegacyExcelIntakeService.Analyze` now falls back to the workbook's first sheet when the requested sheet does not exist in the current file.
+- Added regression coverage for analyzing a legacy workbook while the previous official sheet name is still selected.
+- Legacy Excel UI now labels the staging action as `Import khác mẫu` and also shows `Commit lô` inside the same card.
+- Focused UI/import test passed: `dotnet test ReserveForce.sln --filter "FullyQualifiedName~LegacyExcelIntakeServiceTests|FullyQualifiedName~MainWindowViewModelTests"` passed 27 tests.
+- Focused test passed: `dotnet test ReserveForce.sln --filter "FullyQualifiedName~LegacyExcelIntakeServiceTests"` passed 4 tests.
+- Full suite passed: `dotnet test ReserveForce.sln` passed 128 tests.
+
 ## Flexible Excel Intake Plan
 
 - [x] Record this as the next normal-lane story if implementation starts.

@@ -8,11 +8,35 @@ namespace ReserveForce.Tests;
 public sealed class ShowcaseCliTests
 {
     private static readonly string WorkbookPath = OfficialWorkbookFixture.GetPath();
+    private const string TestPassphrase = "cli-test-passphrase";
+
+    [Fact]
+    public async Task DatabaseCommandsRequirePassphrase()
+    {
+        var databasePath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.db");
+        var originalError = Console.Error;
+        await using var writer = new StringWriter();
+        Console.SetError(writer);
+
+        try
+        {
+            var exitCode = await ShowcaseCli.RunAsync(["status", "--database", databasePath]);
+
+            Assert.Equal(2, exitCode);
+            Assert.Contains("--passphrase", writer.ToString());
+            Assert.False(File.Exists(databasePath));
+        }
+        finally
+        {
+            Console.SetError(originalError);
+            DeleteSqliteFiles(databasePath);
+        }
+    }
 
     [Fact]
     public async Task StatusPrintsExistingDatabaseSummary()
     {
-        await using var database = await SqliteTestDatabase.CreateAsync();
+        await using var database = await SqliteTestDatabase.CreateAsync(TestPassphrase);
         database.Context.ImportBatches.Add(new ImportBatch
         {
             SourceType = "OFFICIAL_TEMPLATE",
@@ -35,7 +59,7 @@ public sealed class ShowcaseCliTests
 
         try
         {
-            var exitCode = await ShowcaseCli.RunAsync(["status", "--database", database.Path]);
+            var exitCode = await ShowcaseCli.RunAsync(["status", "--database", database.Path, "--passphrase", TestPassphrase]);
 
             Assert.Equal(0, exitCode);
             Assert.Contains("Tổng quan MVP", writer.ToString());
@@ -51,7 +75,7 @@ public sealed class ShowcaseCliTests
     [Fact]
     public async Task BackupCommandCreatesManualBackup()
     {
-        await using var database = await SqliteTestDatabase.CreateAsync();
+        await using var database = await SqliteTestDatabase.CreateAsync(TestPassphrase);
         var backupDirectory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
         var originalOut = Console.Out;
         await using var writer = new StringWriter();
@@ -61,7 +85,7 @@ public sealed class ShowcaseCliTests
         {
             var exitCode = await ShowcaseCli.RunAsync([
                 "backup",
-                "--database", database.Path,
+                "--database", database.Path, "--passphrase", TestPassphrase,
                 "--backup-dir", backupDirectory
             ]);
 
@@ -84,7 +108,7 @@ public sealed class ShowcaseCliTests
     [Fact]
     public async Task BackupsCommandPrintsIntegrityStatus()
     {
-        await using var database = await SqliteTestDatabase.CreateAsync();
+        await using var database = await SqliteTestDatabase.CreateAsync(TestPassphrase);
         var backupDirectory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
         var originalOut = Console.Out;
 
@@ -92,20 +116,20 @@ public sealed class ShowcaseCliTests
         {
             await ShowcaseCli.RunAsync([
                 "backup",
-                "--database", database.Path,
+                "--database", database.Path, "--passphrase", TestPassphrase,
                 "--backup-dir", backupDirectory
             ]);
 
             await using var okWriter = new StringWriter();
             Console.SetOut(okWriter);
-            Assert.Equal(0, await ShowcaseCli.RunAsync(["backups", "--database", database.Path]));
+            Assert.Equal(0, await ShowcaseCli.RunAsync(["backups", "--database", database.Path, "--passphrase", TestPassphrase]));
             Assert.Contains(" | OK", okWriter.ToString());
 
             var backup = database.Context.ImportBackups.Single();
             await File.AppendAllTextAsync(backup.BackupPath, "changed");
             await using var mismatchWriter = new StringWriter();
             Console.SetOut(mismatchWriter);
-            Assert.Equal(0, await ShowcaseCli.RunAsync(["backups", "--database", database.Path]));
+            Assert.Equal(0, await ShowcaseCli.RunAsync(["backups", "--database", database.Path, "--passphrase", TestPassphrase]));
             Assert.Contains(" | HASH_MISMATCH", mismatchWriter.ToString());
         }
         finally
@@ -181,7 +205,7 @@ public sealed class ShowcaseCliTests
     [Fact]
     public async Task PeopleCommandPrintsFirstFiftyWithMaskedCitizenId()
     {
-        await using var database = await SqliteTestDatabase.CreateAsync();
+        await using var database = await SqliteTestDatabase.CreateAsync(TestPassphrase);
         for (var i = 0; i < 51; i++)
         {
             database.Context.QuanNhan.Add(new QuanNhan
@@ -199,7 +223,7 @@ public sealed class ShowcaseCliTests
 
         try
         {
-            var exitCode = await ShowcaseCli.RunAsync(["people", "--database", database.Path]);
+            var exitCode = await ShowcaseCli.RunAsync(["people", "--database", database.Path, "--passphrase", TestPassphrase]);
             var output = writer.ToString();
 
             Assert.Equal(0, exitCode);
@@ -217,7 +241,7 @@ public sealed class ShowcaseCliTests
     [Fact]
     public async Task PeopleCommandSearchesByNameOrLastFourCitizenId()
     {
-        await using var database = await SqliteTestDatabase.CreateAsync();
+        await using var database = await SqliteTestDatabase.CreateAsync(TestPassphrase);
         database.Context.QuanNhan.Add(Person("ALPHA PERSON", "123456780001"));
         database.Context.QuanNhan.Add(Person("BRAVO PERSON", "123456789999"));
         await database.Context.SaveChangesAsync();
@@ -227,13 +251,13 @@ public sealed class ShowcaseCliTests
         {
             await using var nameWriter = new StringWriter();
             Console.SetOut(nameWriter);
-            Assert.Equal(0, await ShowcaseCli.RunAsync(["people", "--database", database.Path, "--search", "alpha"]));
+            Assert.Equal(0, await ShowcaseCli.RunAsync(["people", "--database", database.Path, "--passphrase", TestPassphrase, "--search", "alpha"]));
             Assert.Contains("ALPHA PERSON | ****0001 |", nameWriter.ToString());
             Assert.DoesNotContain("BRAVO PERSON", nameWriter.ToString());
 
             await using var lastFourWriter = new StringWriter();
             Console.SetOut(lastFourWriter);
-            Assert.Equal(0, await ShowcaseCli.RunAsync(["people", "--database", database.Path, "--search", "9999"]));
+            Assert.Equal(0, await ShowcaseCli.RunAsync(["people", "--database", database.Path, "--passphrase", TestPassphrase, "--search", "9999"]));
             Assert.Contains("BRAVO PERSON | ****9999 |", lastFourWriter.ToString());
             Assert.DoesNotContain("123456789999", lastFourWriter.ToString());
         }
@@ -246,7 +270,7 @@ public sealed class ShowcaseCliTests
     [Fact]
     public async Task PeopleCommandLimitsResults()
     {
-        await using var database = await SqliteTestDatabase.CreateAsync();
+        await using var database = await SqliteTestDatabase.CreateAsync(TestPassphrase);
         database.Context.QuanNhan.Add(Person("ALPHA ONE", "123456780001"));
         database.Context.QuanNhan.Add(Person("ALPHA TWO", "123456780002"));
         database.Context.QuanNhan.Add(Person("BRAVO PERSON", "123456789999"));
@@ -259,7 +283,7 @@ public sealed class ShowcaseCliTests
         {
             var exitCode = await ShowcaseCli.RunAsync([
                 "people",
-                "--database", database.Path,
+                "--database", database.Path, "--passphrase", TestPassphrase,
                 "--search", "alpha",
                 "--limit", "1"
             ]);
@@ -280,7 +304,7 @@ public sealed class ShowcaseCliTests
     [Fact]
     public async Task PeopleCommandRejectsInvalidLimit()
     {
-        await using var database = await SqliteTestDatabase.CreateAsync();
+        await using var database = await SqliteTestDatabase.CreateAsync(TestPassphrase);
         var originalError = Console.Error;
         await using var writer = new StringWriter();
         Console.SetError(writer);
@@ -289,7 +313,7 @@ public sealed class ShowcaseCliTests
         {
             var exitCode = await ShowcaseCli.RunAsync([
                 "people",
-                "--database", database.Path,
+                "--database", database.Path, "--passphrase", TestPassphrase,
                 "--limit", "51"
             ]);
 
@@ -305,14 +329,14 @@ public sealed class ShowcaseCliTests
     [Fact]
     public async Task PeopleCommandPrintsEmptyMessageWhenNoRowsMatch()
     {
-        await using var database = await SqliteTestDatabase.CreateAsync();
+        await using var database = await SqliteTestDatabase.CreateAsync(TestPassphrase);
         var originalOut = Console.Out;
         await using var writer = new StringWriter();
         Console.SetOut(writer);
 
         try
         {
-            Assert.Equal(0, await ShowcaseCli.RunAsync(["people", "--database", database.Path, "--search", "missing"]));
+            Assert.Equal(0, await ShowcaseCli.RunAsync(["people", "--database", database.Path, "--passphrase", TestPassphrase, "--search", "missing"]));
 
             Assert.Contains("Danh sách quân nhân", writer.ToString());
             Assert.Contains("Không có hồ sơ phù hợp.", writer.ToString());
@@ -326,7 +350,7 @@ public sealed class ShowcaseCliTests
     [Fact]
     public async Task CommitImportRequiresExplicitConfirm()
     {
-        await using var database = await SqliteTestDatabase.CreateAsync();
+        await using var database = await SqliteTestDatabase.CreateAsync(TestPassphrase);
         database.Context.ImportBatches.Add(new ImportBatch
         {
             SourceType = "OFFICIAL_TEMPLATE",
@@ -342,7 +366,7 @@ public sealed class ShowcaseCliTests
         {
             var exitCode = await ShowcaseCli.RunAsync([
                 "commit",
-                "--database", database.Path,
+                "--database", database.Path, "--passphrase", TestPassphrase,
                 "--batch-id", batch.Id
             ]);
 
@@ -358,7 +382,7 @@ public sealed class ShowcaseCliTests
     [OfficialWorkbookFact]
     public async Task ReviewOnlyImportCanBeCommittedAfterConfirmation()
     {
-        await using var database = await SqliteTestDatabase.CreateAsync();
+        await using var database = await SqliteTestDatabase.CreateAsync(TestPassphrase);
         var backupDirectory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
         var originalOut = Console.Out;
 
@@ -368,7 +392,7 @@ public sealed class ShowcaseCliTests
             Console.SetOut(reviewWriter);
             var reviewExitCode = await ShowcaseCli.RunAsync([
                 "import",
-                "--database", database.Path,
+                "--database", database.Path, "--passphrase", TestPassphrase,
                 "--backup-dir", backupDirectory,
                 "--workbook", WorkbookPath,
                 "--review-only"
@@ -385,7 +409,7 @@ public sealed class ShowcaseCliTests
             Console.SetOut(commitWriter);
             var commitExitCode = await ShowcaseCli.RunAsync([
                 "commit",
-                "--database", database.Path,
+                "--database", database.Path, "--passphrase", TestPassphrase,
                 "--backup-dir", backupDirectory,
                 "--batch-id", batch.Id,
                 "--confirm"
@@ -411,7 +435,7 @@ public sealed class ShowcaseCliTests
     [Fact]
     public async Task ResolveConflictCommandSetsAction()
     {
-        await using var database = await SqliteTestDatabase.CreateAsync();
+        await using var database = await SqliteTestDatabase.CreateAsync(TestPassphrase);
         var conflict = new ImportConflict
         {
             ImportBatchId = "batch-id",
@@ -430,7 +454,7 @@ public sealed class ShowcaseCliTests
         {
             var exitCode = await ShowcaseCli.RunAsync([
                 "resolve-conflict",
-                "--database", database.Path,
+                "--database", database.Path, "--passphrase", TestPassphrase,
                 "--conflict-id", conflict.Id,
                 "--action", "UPDATE_FROM_IMPORT"
             ]);
@@ -451,7 +475,7 @@ public sealed class ShowcaseCliTests
     [Fact]
     public async Task PersonCrudCommandsCreateUpdateSoftDeleteAndRestore()
     {
-        await using var database = await SqliteTestDatabase.CreateAsync();
+        await using var database = await SqliteTestDatabase.CreateAsync(TestPassphrase);
         var originalOut = Console.Out;
 
         try
@@ -460,7 +484,7 @@ public sealed class ShowcaseCliTests
             Console.SetOut(createWriter);
             Assert.Equal(0, await ShowcaseCli.RunAsync([
                 "person-create",
-                "--database", database.Path,
+                "--database", database.Path, "--passphrase", TestPassphrase,
                 "--name", "ALPHA PERSON",
                 "--citizen-id", "123456780001"
             ]));
@@ -472,16 +496,16 @@ public sealed class ShowcaseCliTests
 
             Assert.Equal(0, await ShowcaseCli.RunAsync([
                 "person-update",
-                "--database", database.Path,
+                "--database", database.Path, "--passphrase", TestPassphrase,
                 "--id", id,
                 "--name", "BRAVO PERSON",
                 "--citizen-id", "123456780001"
             ]));
-            Assert.Equal(0, await ShowcaseCli.RunAsync(["person-delete", "--database", database.Path, "--id", id]));
+            Assert.Equal(0, await ShowcaseCli.RunAsync(["person-delete", "--database", database.Path, "--passphrase", TestPassphrase, "--id", id]));
             database.Context.ChangeTracker.Clear();
             Assert.NotNull(database.Context.QuanNhan.Single().DeletedAt);
 
-            Assert.Equal(0, await ShowcaseCli.RunAsync(["person-restore", "--database", database.Path, "--id", id]));
+            Assert.Equal(0, await ShowcaseCli.RunAsync(["person-restore", "--database", database.Path, "--passphrase", TestPassphrase, "--id", id]));
             database.Context.ChangeTracker.Clear();
             Assert.Null(database.Context.QuanNhan.Single().DeletedAt);
             Assert.Equal("BRAVO PERSON", database.Context.QuanNhan.Single().FullName);
@@ -496,7 +520,7 @@ public sealed class ShowcaseCliTests
     [Fact]
     public async Task RestoreCommandRequiresExplicitConfirm()
     {
-        await using var database = await SqliteTestDatabase.CreateAsync();
+        await using var database = await SqliteTestDatabase.CreateAsync(TestPassphrase);
         var originalError = Console.Error;
         await using var writer = new StringWriter();
         Console.SetError(writer);
@@ -505,7 +529,7 @@ public sealed class ShowcaseCliTests
         {
             var exitCode = await ShowcaseCli.RunAsync([
                 "restore",
-                "--database", database.Path,
+                "--database", database.Path, "--passphrase", TestPassphrase,
                 "--backup-id", "backup-id"
             ]);
 
@@ -521,11 +545,11 @@ public sealed class ShowcaseCliTests
     [Fact]
     public async Task RestoreCommandRestoresWhenConfirmed()
     {
-        await using var database = await SqliteTestDatabase.CreateAsync();
+        await using var database = await SqliteTestDatabase.CreateAsync(TestPassphrase);
         var backupDirectory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
         database.Context.QuanNhan.Add(Person("ORIGINAL"));
         await database.Context.SaveChangesAsync();
-        await ShowcaseCli.RunAsync(["backup", "--database", database.Path, "--backup-dir", backupDirectory]);
+        await ShowcaseCli.RunAsync(["backup", "--database", database.Path, "--passphrase", TestPassphrase, "--backup-dir", backupDirectory]);
         var backup = database.Context.ImportBackups.Single();
 
         database.Context.QuanNhan.RemoveRange(database.Context.QuanNhan);
@@ -539,7 +563,7 @@ public sealed class ShowcaseCliTests
         {
             var exitCode = await ShowcaseCli.RunAsync([
                 "restore",
-                "--database", database.Path,
+                "--database", database.Path, "--passphrase", TestPassphrase,
                 "--backup-dir", backupDirectory,
                 "--backup-id", backup.Id,
                 "--confirm"
@@ -563,13 +587,12 @@ public sealed class ShowcaseCliTests
     [Fact]
     public async Task RestoreCommandRestoresExternalBackupFileWhenConfirmed()
     {
-        await using var current = await SqliteTestDatabase.CreateAsync();
+        await using var current = await SqliteTestDatabase.CreateAsync(TestPassphrase);
         var backupDirectory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
         var sourcePath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.rfbackup");
-        const string passphrase = "secret-passphrase";
         current.Context.QuanNhan.Add(Person("ORIGINAL", "123456789012"));
         await current.Context.SaveChangesAsync();
-        await using (var source = new ReserveForceDbContext(ReserveForceDbContextOptions.CreateSqlite(sourcePath)))
+        await using (var source = new ReserveForceDbContext(ReserveForceDbContextOptions.CreateSqlite(sourcePath, TestPassphrase)))
         {
             await new DatabaseSchemaMigrator(source).MigrateAsync();
             source.QuanNhan.Add(Person("RESTORED", "210987654321"));
@@ -585,6 +608,7 @@ public sealed class ShowcaseCliTests
             var exitCode = await ShowcaseCli.RunAsync([
                 "restore",
                 "--database", current.Path,
+                "--passphrase", TestPassphrase,
                 "--backup-dir", backupDirectory,
                 "--backup-file", sourcePath,
                 "--confirm"
@@ -595,7 +619,7 @@ public sealed class ShowcaseCliTests
             Assert.Equal(0, exitCode);
             Assert.Contains("Đã phục hồi database từ backup.", output);
             Assert.DoesNotContain("210987654321", output);
-            Assert.DoesNotContain(passphrase, output);
+            Assert.DoesNotContain(TestPassphrase, output);
             Assert.Equal("RESTORED", current.Context.QuanNhan.Single().FullName);
             Assert.Equal("EXTERNAL", current.Context.ImportBackups.Single(item => item.BackupPath == sourcePath).BackupType);
             Assert.Contains(current.Context.ImportBackups, item => item.BackupType == "BEFORE_RESTORE");

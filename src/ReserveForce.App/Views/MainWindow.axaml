@@ -54,7 +54,7 @@
                                FontSize="26"
                                FontWeight="SemiBold"
                                Foreground="#142033"/>
-                    <TextBlock Text="MVP nhập template chính thức, tạo backup và xem tổng quan dữ liệu"
+                    <TextBlock Text="Nhập template chính thức, Excel khác mẫu, backup và xuất dữ liệu"
                                Margin="0,4,0,0"
                                Foreground="#526070"/>
                 </StackPanel>
@@ -65,11 +65,11 @@
             </Grid>
 
             <Border Grid.Row="1" Classes="card">
-                <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="12">
+                <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="12">
                     <Grid ColumnDefinitions="140,*,Auto" ColumnSpacing="10" VerticalAlignment="Center">
-                        <TextBlock Text="Tệp Excel" Classes="label" VerticalAlignment="Center"/>
+                        <TextBlock Text="File nhập template" Classes="label" VerticalAlignment="Center"/>
                         <TextBox Grid.Column="1" Text="{Binding WorkbookPath}"/>
-                        <Button Grid.Column="2" Content="Chọn file" Click="ChooseWorkbook_Click"/>
+                        <Button Grid.Column="2" Content="Chọn template nhập" Click="ChooseWorkbook_Click"/>
                     </Grid>
                     <Grid Grid.Row="1" ColumnDefinitions="140,*,Auto,Auto" ColumnSpacing="10" VerticalAlignment="Center">
                         <TextBlock Text="Nơi lưu dữ liệu" Classes="label" VerticalAlignment="Center"/>
@@ -93,8 +93,8 @@
                                 Command="{Binding ReviewImportCommand}"
                                 Content="Rà soát import"/>
                         <Button Grid.Column="2"
-                                Command="{Binding CommitLatestReviewedBatchCommand}"
-                                Content="Commit lô"/>
+                                Command="{Binding CommitLatestTemplateBatchCommand}"
+                                Content="Commit template"/>
                         <Button Grid.Column="3"
                                 Command="{Binding ImportCommand}"
                                 Content="Nhập template"
@@ -102,11 +102,16 @@
                                 Foreground="White"/>
                     </Grid>
                     <Grid Grid.Row="4" ColumnDefinitions="140,*,Auto" ColumnSpacing="10" VerticalAlignment="Center">
+                        <TextBlock Text="Template xuất" Classes="label" VerticalAlignment="Center"/>
+                        <TextBox Grid.Column="1" Text="{Binding ExportTemplatePath}"/>
+                        <Button Grid.Column="2" Content="Chọn template" Click="ChooseExportTemplate_Click"/>
+                    </Grid>
+                    <Grid Grid.Row="5" ColumnDefinitions="140,*,Auto" ColumnSpacing="10" VerticalAlignment="Center">
                         <TextBlock Text="File xuất" Classes="label" VerticalAlignment="Center"/>
                         <TextBox Grid.Column="1" Text="{Binding ExportPath}"/>
                         <Button Grid.Column="2" Content="Chọn file xuất" Click="ChooseExport_Click"/>
                     </Grid>
-                    <Grid Grid.Row="5" ColumnDefinitions="*,Auto" VerticalAlignment="Center">
+                    <Grid Grid.Row="6" ColumnDefinitions="*,Auto" VerticalAlignment="Center">
                         <TextBlock Text="Xuất dữ liệu đã nhập ra một bản sao template chính thức."
                                    Foreground="#526070"
                                    TextWrapping="Wrap"
@@ -119,8 +124,8 @@
             </Border>
 
             <Border Grid.Row="2" Classes="card">
-                <Grid RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="12">
-                    <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
+                <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="12">
+                    <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="8">
                         <TextBlock Text="Nhập Excel khác mẫu"
                                    FontSize="18"
                                    FontWeight="SemiBold"
@@ -134,9 +139,17 @@
                                 Content="Nạp dòng"/>
                         <Button Grid.Column="3"
                                 Command="{Binding StageLegacyExcelCommand}"
-                                Content="Tạo lô rà soát"/>
+                                Content="Import khác mẫu"/>
+                        <Button Grid.Column="4"
+                                Command="{Binding CommitLatestLegacyBatchCommand}"
+                                Content="Commit khác mẫu"/>
                     </Grid>
-                    <Grid Grid.Row="1" ColumnDefinitions="120,*,90,80" ColumnSpacing="10">
+                    <Grid Grid.Row="1" ColumnDefinitions="120,*,Auto" ColumnSpacing="10" VerticalAlignment="Center">
+                        <TextBlock Text="File khác mẫu" Classes="label" VerticalAlignment="Center"/>
+                        <TextBox Grid.Column="1" Text="{Binding LegacyWorkbookPath}"/>
+                        <Button Grid.Column="2" Content="Chọn Excel khác mẫu" Click="ChooseLegacyWorkbook_Click"/>
+                    </Grid>
+                    <Grid Grid.Row="2" ColumnDefinitions="120,*,90,80" ColumnSpacing="10">
                         <TextBlock Text="Sheet" Classes="label" VerticalAlignment="Center"/>
                         <ComboBox Grid.Column="1"
                                   ItemsSource="{Binding LegacySheets}"
@@ -144,7 +157,7 @@
                         <TextBlock Grid.Column="2" Text="Header dòng" Classes="label" VerticalAlignment="Center"/>
                         <TextBox Grid.Column="3" Text="{Binding LegacyHeaderRow}"/>
                     </Grid>
-                    <Grid Grid.Row="2" RowDefinitions="Auto,Auto,Auto" RowSpacing="8">
+                    <Grid Grid.Row="3" RowDefinitions="Auto,Auto,Auto" RowSpacing="8">
                         <Grid ColumnDefinitions="120,*,120,*,120,*" ColumnSpacing="10">
                             <TextBlock Text="Họ tên" Classes="label" VerticalAlignment="Center"/>
                             <ComboBox Grid.Column="1" ItemsSource="{Binding LegacyColumns}" SelectedItem="{Binding LegacyFullNameColumn}"/>
@@ -170,7 +183,7 @@
                             <ComboBox Grid.Column="5" ItemsSource="{Binding LegacyColumns}" SelectedItem="{Binding LegacySttColumn}"/>
                         </Grid>
                     </Grid>
-                    <Grid Grid.Row="3" RowDefinitions="Auto,*,Auto" RowSpacing="8">
+                    <Grid Grid.Row="4" RowDefinitions="Auto,*,Auto" RowSpacing="8">
                         <Grid ColumnDefinitions="46,160,120,90,220,130,120,130,160" ColumnSpacing="8">
                             <TextBlock Text="Dòng" Classes="label"/>
                             <TextBlock Grid.Column="1" Text="Họ tên" Classes="label"/>
@@ -486,7 +499,7 @@
             </Grid>
 
             <TextBlock Grid.Row="4"
-                       Text="MVP showcase: import template chính thức, lưu SQLite cục bộ, backup trước import, ghi nhật ký."
+                       Text="Dữ liệu local được mã hóa bằng passphrase; rà soát trước commit, backup trước thao tác rủi ro."
                        Foreground="#526070"/>
         </Grid>
         </ScrollViewer>

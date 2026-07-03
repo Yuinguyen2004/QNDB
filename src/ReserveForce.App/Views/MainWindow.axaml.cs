@@ -20,7 +20,7 @@ public partial class MainWindow : Window
 
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "Chọn file Excel chính thức",
+            Title = "Chọn file nhập template chính thức",
             AllowMultiple = false,
             FileTypeFilter =
             [
@@ -34,6 +34,32 @@ public partial class MainWindow : Window
         if (files.Count > 0)
         {
             viewModel.WorkbookPath = files[0].Path.LocalPath;
+        }
+    }
+
+    private async void ChooseLegacyWorkbook_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel viewModel)
+        {
+            return;
+        }
+
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Chọn file Excel khác mẫu",
+            AllowMultiple = false,
+            FileTypeFilter =
+            [
+                new FilePickerFileType("Excel")
+                {
+                    Patterns = ["*.xlsx"]
+                }
+            ]
+        });
+
+        if (files.Count > 0)
+        {
+            viewModel.LegacyWorkbookPath = files[0].Path.LocalPath;
         }
     }
 
@@ -87,6 +113,32 @@ public partial class MainWindow : Window
         if (file is not null)
         {
             viewModel.ExportPath = file.Path.LocalPath;
+        }
+    }
+
+    private async void ChooseExportTemplate_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel viewModel)
+        {
+            return;
+        }
+
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Chọn template chính thức để xuất",
+            AllowMultiple = false,
+            FileTypeFilter =
+            [
+                new FilePickerFileType("Excel")
+                {
+                    Patterns = ["*.xlsx"]
+                }
+            ]
+        });
+
+        if (files.Count > 0)
+        {
+            viewModel.ExportTemplatePath = files[0].Path.LocalPath;
         }
     }
 }

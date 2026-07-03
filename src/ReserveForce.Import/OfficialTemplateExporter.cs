@@ -47,6 +47,7 @@ public sealed class OfficialTemplateExporter(ReserveForceDbContext dbContext)
                     var rowNumber = 8 + index;
                     var person = people[index];
                     WriteSourceCells(sheet, rowNumber, person.SourceRawJson);
+                    WriteLegacyCells(sheet, rowNumber, person.SourceRawJson);
                     sheet.Cell(rowNumber, 1).Value = index + 1;
                     sheet.Cell(rowNumber, 2).Value = person.CitizenIdNormalized;
                     sheet.Cell(rowNumber, 6).Value = person.FullName;
@@ -96,6 +97,33 @@ public sealed class OfficialTemplateExporter(ReserveForceDbContext dbContext)
             sheet.Cell(rowNumber, columnNumber.GetInt32()).Value = value.ValueKind == JsonValueKind.Null
                 ? string.Empty
                 : value.GetString();
+        }
+    }
+
+    private static void WriteLegacyCells(IXLWorksheet sheet, int rowNumber, string? rawJson)
+    {
+        if (string.IsNullOrWhiteSpace(rawJson))
+        {
+            return;
+        }
+
+        using var document = JsonDocument.Parse(rawJson);
+        var root = document.RootElement;
+        WriteIfPresent(sheet, rowNumber, 5, root, "legacy_birth_raw");
+        WriteIfPresent(sheet, rowNumber, 32, root, "legacy_current_address_raw");
+        WriteIfPresent(sheet, rowNumber, 45, root, "legacy_rank_raw");
+        WriteIfPresent(sheet, rowNumber, 47, root, "legacy_title_raw");
+        WriteIfPresent(sheet, rowNumber, 49, root, "legacy_former_unit_raw");
+    }
+
+    private static void WriteIfPresent(IXLWorksheet sheet, int rowNumber, int columnNumber, JsonElement root, string propertyName)
+    {
+        if (root.TryGetProperty(propertyName, out var value) &&
+            value.ValueKind == JsonValueKind.String &&
+            !string.IsNullOrWhiteSpace(value.GetString()) &&
+            sheet.Cell(rowNumber, columnNumber).IsEmpty())
+        {
+            sheet.Cell(rowNumber, columnNumber).Value = value.GetString();
         }
     }
 }

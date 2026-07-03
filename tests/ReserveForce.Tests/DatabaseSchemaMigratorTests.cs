@@ -126,6 +126,36 @@ public sealed class DatabaseSchemaMigratorTests
         }
     }
 
+    [Fact]
+    public async Task PreVersionedDatabaseRunsColumnMigrationsBeforeMarkingCurrent()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync();
+        var backupDirectory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+
+        try
+        {
+            await database.Context.Database.ExecuteSqlRawAsync("ALTER TABLE quan_nhan DROP COLUMN deleted_at");
+            await database.Context.Database.ExecuteSqlRawAsync("ALTER TABLE quan_nhan DROP COLUMN source_raw_json");
+            await database.Context.Database.ExecuteSqlRawAsync("DELETE FROM schema_metadata WHERE key = 'schema_version'");
+
+            var result = await new DatabaseSchemaMigrator(database.Context, backupDirectory).MigrateAsync();
+
+            Assert.Null(result.PreviousVersion);
+            Assert.Equal(DatabaseSchemaMigrator.CurrentVersion, result.CurrentVersion);
+            Assert.NotNull(result.BeforeMigrationBackupId);
+            Assert.True(await HasColumnAsync(database.Context, "deleted_at"));
+            Assert.True(await HasColumnAsync(database.Context, "source_raw_json"));
+            Assert.Equal(DatabaseSchemaMigrator.CurrentVersion, await new DatabaseSchemaMigrator(database.Context).ReadSchemaVersionAsync());
+        }
+        finally
+        {
+            if (Directory.Exists(backupDirectory))
+            {
+                Directory.Delete(backupDirectory, recursive: true);
+            }
+        }
+    }
+
     private static Task<bool> HasDeletedAtColumnAsync(ReserveForceDbContext dbContext)
     {
         return HasColumnAsync(dbContext, "deleted_at");
