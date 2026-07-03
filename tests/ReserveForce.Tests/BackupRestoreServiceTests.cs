@@ -56,13 +56,107 @@ public sealed class BackupRestoreServiceTests
         }
     }
 
-    private static async Task CreateSourceBackupAsync(string path, string fullName)
+    [Fact]
+    public async Task RestoresExternalBackupFileAfterPreflight()
     {
-        var options = new DbContextOptionsBuilder<ReserveForceDbContext>()
-            .UseSqlite($"Data Source={path}")
-            .Options;
-        await using var context = new ReserveForceDbContext(options);
-        await context.Database.EnsureCreatedAsync();
+        await using var current = await SqliteTestDatabase.CreateAsync();
+        var backupDirectory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        var sourcePath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.rfbackup");
+
+        try
+        {
+            current.Context.QuanNhan.Add(Person("CURRENT PERSON"));
+            await current.Context.SaveChangesAsync();
+            await CreateSourceBackupAsync(sourcePath, "EXTERNAL RESTORED PERSON");
+
+            var result = await new ExternalBackupRestoreService(current.Context, backupDirectory)
+                .RestoreFileAsync(sourcePath);
+
+            Assert.True(result.Restored);
+            Assert.Equal("RESTORED", result.Status);
+            Assert.NotNull(result.BeforeRestoreBackupId);
+            Assert.Equal("EXTERNAL RESTORED PERSON", (await current.Context.QuanNhan.SingleAsync()).FullName);
+            Assert.Contains(current.Context.ImportBackups, item => item.BackupType == "EXTERNAL" && item.BackupPath == sourcePath);
+            Assert.Contains(current.Context.ImportBackups, item => item.BackupType == "BEFORE_RESTORE");
+            Assert.Contains(current.Context.AuditLogs, item => item.Action == "RESTORE_COMPLETED");
+        }
+        finally
+        {
+            File.Delete(sourcePath);
+            if (Directory.Exists(backupDirectory))
+            {
+                Directory.Delete(backupDirectory, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task RestoresEncryptedExternalBackupFileAfterPreflight()
+    {
+        const string passphrase = "test-passphrase";
+        var currentPath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.db");
+        var sourcePath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.rfbackup");
+        var backupDirectory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+
+        try
+        {
+            await using var current = new ReserveForceDbContext(ReserveForceDbContextOptions.CreateSqlite(currentPath, passphrase));
+            await new DatabaseSchemaMigrator(current).MigrateAsync();
+            current.QuanNhan.Add(Person("CURRENT ENCRYPTED PERSON"));
+            await current.SaveChangesAsync();
+            await CreateSourceBackupAsync(sourcePath, "RESTORED ENCRYPTED PERSON", passphrase);
+
+            var result = await new ExternalBackupRestoreService(current, backupDirectory)
+                .RestoreFileAsync(sourcePath);
+
+            Assert.True(result.Restored);
+            Assert.Equal("RESTORED", result.Status);
+            Assert.Equal("RESTORED ENCRYPTED PERSON", (await current.QuanNhan.SingleAsync()).FullName);
+        }
+        finally
+        {
+            DeleteSqliteFiles(currentPath);
+            DeleteSqliteFiles(sourcePath);
+            if (Directory.Exists(backupDirectory))
+            {
+                Directory.Delete(backupDirectory, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task RejectsEncryptedExternalBackupWithWrongPassphraseBeforeMutation()
+    {
+        const string currentPassphrase = "current-passphrase";
+        var currentPath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.db");
+        var sourcePath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.rfbackup");
+
+        try
+        {
+            await using var current = new ReserveForceDbContext(ReserveForceDbContextOptions.CreateSqlite(currentPath, currentPassphrase));
+            await new DatabaseSchemaMigrator(current).MigrateAsync();
+            current.QuanNhan.Add(Person("CURRENT ENCRYPTED PERSON"));
+            await current.SaveChangesAsync();
+            await CreateSourceBackupAsync(sourcePath, "RESTORED ENCRYPTED PERSON", "other-passphrase");
+
+            var result = await new ExternalBackupRestoreService(current)
+                .RestoreFileAsync(sourcePath);
+
+            Assert.False(result.Restored);
+            Assert.Equal("INVALID_SQLITE", result.Status);
+            Assert.Equal("CURRENT ENCRYPTED PERSON", (await current.QuanNhan.SingleAsync()).FullName);
+        }
+        finally
+        {
+            DeleteSqliteFiles(currentPath);
+            DeleteSqliteFiles(sourcePath);
+        }
+    }
+
+    private static async Task CreateSourceBackupAsync(string path, string fullName, string? passphrase = null)
+    {
+        await using var context = new ReserveForceDbContext(ReserveForceDbContextOptions.CreateSqlite(path, passphrase));
+        await new DatabaseSchemaMigrator(context).MigrateAsync();
         context.QuanNhan.Add(Person(fullName));
         await context.SaveChangesAsync();
     }
@@ -80,5 +174,12 @@ public sealed class BackupRestoreServiceTests
     {
         using var stream = File.OpenRead(path);
         return Convert.ToHexString(SHA256.HashData(stream));
+    }
+
+    private static void DeleteSqliteFiles(string path)
+    {
+        File.Delete(path);
+        File.Delete($"{path}-wal");
+        File.Delete($"{path}-shm");
     }
 }

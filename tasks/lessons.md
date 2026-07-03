@@ -12,3 +12,7 @@
 - Use browser/computer-use tools only when UI or desktop behavior needs visual verification.
 - Use subagents only for clearly separable work, such as Excel template analysis, schema/story decomposition, or independent verification.
 - Register real project capabilities in Harness once they exist; likely first candidates are `coverage` for `dotnet test`, `security-scan` for Codex Security, and `documentation-lookup` if an external doc tool is configured.
+- Avalonia startup must not call database-opening commands automatically before the user enters a passphrase; otherwise SQLCipher flows can create an unusable plain SQLite file at the default path.
+- Any UI that turns a selected personnel row into edit mode must expose an obvious clear-selection path back to create mode.
+- If the app can create a local database file, it must also remember the last database path and provide an explicit open-existing-file picker; never persist the passphrase.
+- Manual personnel entry should reuse official template metadata and `source_raw_json`; avoid adding separate DB columns unless fields need querying.

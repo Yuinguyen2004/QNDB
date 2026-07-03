@@ -45,7 +45,9 @@
     </Window.Styles>
 
     <Panel Background="#EEF3F8">
-        <Grid Margin="24" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="18">
+        <ScrollViewer VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled">
+        <Grid Margin="24" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="18">
             <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
                 <StackPanel>
                     <TextBlock Text="Quản lý Quân nhân Dự bị"
@@ -63,34 +65,48 @@
             </Grid>
 
             <Border Grid.Row="1" Classes="card">
-                <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="12">
+                <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="12">
                     <Grid ColumnDefinitions="140,*,Auto" ColumnSpacing="10" VerticalAlignment="Center">
                         <TextBlock Text="Tệp Excel" Classes="label" VerticalAlignment="Center"/>
                         <TextBox Grid.Column="1" Text="{Binding WorkbookPath}"/>
                         <Button Grid.Column="2" Content="Chọn file" Click="ChooseWorkbook_Click"/>
                     </Grid>
-                    <Grid Grid.Row="1" ColumnDefinitions="140,*,Auto" ColumnSpacing="10" VerticalAlignment="Center">
+                    <Grid Grid.Row="1" ColumnDefinitions="140,*,Auto,Auto" ColumnSpacing="10" VerticalAlignment="Center">
                         <TextBlock Text="Nơi lưu dữ liệu" Classes="label" VerticalAlignment="Center"/>
                         <TextBox Grid.Column="1" Text="{Binding DatabasePath}"/>
-                        <Button Grid.Column="2" Content="Chọn nơi lưu" Click="ChooseDatabase_Click"/>
+                        <Button Grid.Column="2" Content="Mở DB" Click="ChooseDatabase_Click"/>
+                        <Button Grid.Column="3" Content="DB mới" Command="{Binding UseNewDatabaseCommand}"/>
                     </Grid>
-                    <Grid Grid.Row="2" ColumnDefinitions="*,Auto" VerticalAlignment="Center">
+                    <Grid Grid.Row="2" ColumnDefinitions="140,*" ColumnSpacing="10" VerticalAlignment="Center">
+                        <TextBlock Text="Passphrase" Classes="label" VerticalAlignment="Center"/>
+                        <TextBox Grid.Column="1"
+                                 PasswordChar="*"
+                                 PlaceholderText="Nhập mỗi lần mở database"
+                                 Text="{Binding DatabasePassphrase}"/>
+                    </Grid>
+                    <Grid Grid.Row="3" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8" VerticalAlignment="Center">
                         <TextBlock Text="{Binding StatusMessage}"
                                    Foreground="#314052"
                                    TextWrapping="Wrap"
                                    VerticalAlignment="Center"/>
                         <Button Grid.Column="1"
+                                Command="{Binding ReviewImportCommand}"
+                                Content="Rà soát import"/>
+                        <Button Grid.Column="2"
+                                Command="{Binding CommitLatestReviewedBatchCommand}"
+                                Content="Commit lô"/>
+                        <Button Grid.Column="3"
                                 Command="{Binding ImportCommand}"
                                 Content="Nhập template"
                                 Background="#1F6F5B"
                                 Foreground="White"/>
                     </Grid>
-                    <Grid Grid.Row="3" ColumnDefinitions="140,*,Auto" ColumnSpacing="10" VerticalAlignment="Center">
+                    <Grid Grid.Row="4" ColumnDefinitions="140,*,Auto" ColumnSpacing="10" VerticalAlignment="Center">
                         <TextBlock Text="File xuất" Classes="label" VerticalAlignment="Center"/>
                         <TextBox Grid.Column="1" Text="{Binding ExportPath}"/>
                         <Button Grid.Column="2" Content="Chọn file xuất" Click="ChooseExport_Click"/>
                     </Grid>
-                    <Grid Grid.Row="4" ColumnDefinitions="*,Auto" VerticalAlignment="Center">
+                    <Grid Grid.Row="5" ColumnDefinitions="*,Auto" VerticalAlignment="Center">
                         <TextBlock Text="Xuất dữ liệu đã nhập ra một bản sao template chính thức."
                                    Foreground="#526070"
                                    TextWrapping="Wrap"
@@ -102,7 +118,109 @@
                 </Grid>
             </Border>
 
-            <Grid Grid.Row="2" ColumnDefinitions="2*,*" ColumnSpacing="18">
+            <Border Grid.Row="2" Classes="card">
+                <Grid RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="12">
+                    <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
+                        <TextBlock Text="Nhập Excel khác mẫu"
+                                   FontSize="18"
+                                   FontWeight="SemiBold"
+                                   Foreground="#142033"
+                                   VerticalAlignment="Center"/>
+                        <Button Grid.Column="1"
+                                Command="{Binding AnalyzeLegacyExcelCommand}"
+                                Content="Dò cột"/>
+                        <Button Grid.Column="2"
+                                Command="{Binding LoadLegacyRowsCommand}"
+                                Content="Nạp dòng"/>
+                        <Button Grid.Column="3"
+                                Command="{Binding StageLegacyExcelCommand}"
+                                Content="Tạo lô rà soát"/>
+                    </Grid>
+                    <Grid Grid.Row="1" ColumnDefinitions="120,*,90,80" ColumnSpacing="10">
+                        <TextBlock Text="Sheet" Classes="label" VerticalAlignment="Center"/>
+                        <ComboBox Grid.Column="1"
+                                  ItemsSource="{Binding LegacySheets}"
+                                  SelectedItem="{Binding LegacySelectedSheet}"/>
+                        <TextBlock Grid.Column="2" Text="Header dòng" Classes="label" VerticalAlignment="Center"/>
+                        <TextBox Grid.Column="3" Text="{Binding LegacyHeaderRow}"/>
+                    </Grid>
+                    <Grid Grid.Row="2" RowDefinitions="Auto,Auto,Auto" RowSpacing="8">
+                        <Grid ColumnDefinitions="120,*,120,*,120,*" ColumnSpacing="10">
+                            <TextBlock Text="Họ tên" Classes="label" VerticalAlignment="Center"/>
+                            <ComboBox Grid.Column="1" ItemsSource="{Binding LegacyColumns}" SelectedItem="{Binding LegacyFullNameColumn}"/>
+                            <TextBlock Grid.Column="2" Text="CCCD" Classes="label" VerticalAlignment="Center"/>
+                            <ComboBox Grid.Column="3" ItemsSource="{Binding LegacyColumns}" SelectedItem="{Binding LegacyCitizenIdColumn}"/>
+                            <TextBlock Grid.Column="4" Text="Năm sinh" Classes="label" VerticalAlignment="Center"/>
+                            <ComboBox Grid.Column="5" ItemsSource="{Binding LegacyColumns}" SelectedItem="{Binding LegacyBirthColumn}"/>
+                        </Grid>
+                        <Grid Grid.Row="1" ColumnDefinitions="120,*,120,*,120,*" ColumnSpacing="10">
+                            <TextBlock Text="Địa chỉ" Classes="label" VerticalAlignment="Center"/>
+                            <ComboBox Grid.Column="1" ItemsSource="{Binding LegacyColumns}" SelectedItem="{Binding LegacyCurrentAddressColumn}"/>
+                            <TextBlock Grid.Column="2" Text="Điện thoại" Classes="label" VerticalAlignment="Center"/>
+                            <ComboBox Grid.Column="3" ItemsSource="{Binding LegacyColumns}" SelectedItem="{Binding LegacyPhoneColumn}"/>
+                            <TextBlock Grid.Column="4" Text="Cấp bậc" Classes="label" VerticalAlignment="Center"/>
+                            <ComboBox Grid.Column="5" ItemsSource="{Binding LegacyColumns}" SelectedItem="{Binding LegacyRankColumn}"/>
+                        </Grid>
+                        <Grid Grid.Row="2" ColumnDefinitions="120,*,120,*,120,*" ColumnSpacing="10">
+                            <TextBlock Text="Chức vụ" Classes="label" VerticalAlignment="Center"/>
+                            <ComboBox Grid.Column="1" ItemsSource="{Binding LegacyColumns}" SelectedItem="{Binding LegacyTitleColumn}"/>
+                            <TextBlock Grid.Column="2" Text="Đơn vị cũ" Classes="label" VerticalAlignment="Center"/>
+                            <ComboBox Grid.Column="3" ItemsSource="{Binding LegacyColumns}" SelectedItem="{Binding LegacyFormerUnitColumn}"/>
+                            <TextBlock Grid.Column="4" Text="STT" Classes="label" VerticalAlignment="Center"/>
+                            <ComboBox Grid.Column="5" ItemsSource="{Binding LegacyColumns}" SelectedItem="{Binding LegacySttColumn}"/>
+                        </Grid>
+                    </Grid>
+                    <Grid Grid.Row="3" RowDefinitions="Auto,*,Auto" RowSpacing="8">
+                        <Grid ColumnDefinitions="46,160,120,90,220,130,120,130,160" ColumnSpacing="8">
+                            <TextBlock Text="Dòng" Classes="label"/>
+                            <TextBlock Grid.Column="1" Text="Họ tên" Classes="label"/>
+                            <TextBlock Grid.Column="2" Text="CCCD" Classes="label"/>
+                            <TextBlock Grid.Column="3" Text="Năm sinh" Classes="label"/>
+                            <TextBlock Grid.Column="4" Text="Địa chỉ" Classes="label"/>
+                            <TextBlock Grid.Column="5" Text="Điện thoại" Classes="label"/>
+                            <TextBlock Grid.Column="6" Text="Cấp bậc" Classes="label"/>
+                            <TextBlock Grid.Column="7" Text="Chức vụ" Classes="label"/>
+                            <TextBlock Grid.Column="8" Text="Đơn vị cũ" Classes="label"/>
+                        </Grid>
+                        <ScrollViewer Grid.Row="1"
+                                      MaxHeight="240"
+                                      HorizontalScrollBarVisibility="Auto"
+                                      VerticalScrollBarVisibility="Auto">
+                            <ItemsControl ItemsSource="{Binding LegacyRows}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="vm:LegacyDraftRowItem">
+                                        <Grid ColumnDefinitions="46,160,120,90,220,130,120,130,160" ColumnSpacing="8" Margin="0,3">
+                                            <TextBlock Text="{Binding RowNumber}" VerticalAlignment="Center"/>
+                                            <TextBox Grid.Column="1" Text="{Binding FullName}"/>
+                                            <TextBox Grid.Column="2" Text="{Binding CitizenId}"/>
+                                            <TextBox Grid.Column="3" Text="{Binding Birth}"/>
+                                            <TextBox Grid.Column="4" Text="{Binding CurrentAddress}"/>
+                                            <TextBox Grid.Column="5" Text="{Binding Phone}"/>
+                                            <TextBox Grid.Column="6" Text="{Binding Rank}"/>
+                                            <TextBox Grid.Column="7" Text="{Binding Title}"/>
+                                            <TextBox Grid.Column="8" Text="{Binding FormerUnit}"/>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                        <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                            <CheckBox IsChecked="{Binding ImportWarningsReviewed}">
+                                <TextBlock Text="Tôi đã xem cảnh báo của lô Excel khác mẫu trước khi commit"
+                                           TextWrapping="Wrap"/>
+                            </CheckBox>
+                            <Button Grid.Column="1"
+                                    Command="{Binding ResolveLegacySoftDuplicatesAsCreateNewCommand}"
+                                    Content="Tạo mới nghi trùng"/>
+                            <Button Grid.Column="2"
+                                    Command="{Binding ResolveLegacySoftDuplicatesAsSkipCommand}"
+                                    Content="Bỏ qua nghi trùng"/>
+                        </Grid>
+                    </Grid>
+                </Grid>
+            </Border>
+
+            <Grid Grid.Row="3" ColumnDefinitions="2*,*" ColumnSpacing="18">
                 <Grid RowDefinitions="Auto,*" RowSpacing="14">
                     <UniformGrid Columns="4" Rows="1">
                         <Border Classes="card" Margin="0,0,10,0">
@@ -162,7 +280,7 @@
                         </Border>
 
                         <Border Grid.Row="1" Classes="card">
-                            <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="10">
+                            <Grid RowDefinitions="Auto,Auto,*,Auto,Auto" RowSpacing="10">
                                 <TextBlock Text="Danh sách quân nhân"
                                            FontSize="18"
                                            FontWeight="SemiBold"
@@ -170,7 +288,10 @@
                                 <TextBox Grid.Row="1"
                                          PlaceholderText="Tìm theo họ tên hoặc 4 số cuối CCCD"
                                          Text="{Binding PersonnelSearch}"/>
-                                <Panel Grid.Row="2">
+                                <CheckBox Grid.Row="2" IsChecked="{Binding ShowMissingCitizenIdOnly}">
+                                    <TextBlock Text="Chỉ hồ sơ thiếu CCCD"/>
+                                </CheckBox>
+                                <Panel Grid.Row="2" Margin="0,36,0,0">
                                     <TextBlock IsVisible="{Binding HasNoPeople}"
                                                Text="{Binding PeopleEmptyMessage}"
                                                Foreground="#526070"
@@ -201,10 +322,16 @@
                                         BorderThickness="1"
                                         CornerRadius="8"
                                         Padding="12">
-                                    <Grid RowDefinitions="Auto,Auto,Auto" RowSpacing="6">
-                                        <TextBlock Text="Hồ sơ đã chọn"
-                                                   FontWeight="SemiBold"
-                                                   Foreground="#142033"/>
+                                    <Grid RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="6">
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                            <TextBlock Text="Hồ sơ đã chọn"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="#142033"
+                                                       VerticalAlignment="Center"/>
+                                            <Button Grid.Column="1"
+                                                    Command="{Binding ClearSelectedPersonCommand}"
+                                                    Content="Bỏ chọn"/>
+                                        </Grid>
                                         <Grid Grid.Row="1" ColumnDefinitions="*,*,Auto" ColumnSpacing="12">
                                             <TextBlock Text="{Binding SelectedPerson.FullName, FallbackValue='Chưa chọn'}"
                                                        Foreground="#142033"/>
@@ -215,8 +342,81 @@
                                                        Text="{Binding SelectedPerson.CreatedAt}"
                                                        Foreground="#526070"/>
                                         </Grid>
+                                        <TextBlock Grid.Row="2"
+                                                   Text="Thông tin từ template"
+                                                   Margin="0,8,0,0"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="#142033"/>
+                                        <ListBox Grid.Row="3"
+                                                 MaxHeight="180"
+                                                 Background="Transparent"
+                                                 ItemsSource="{Binding SelectedPerson.TemplateFields}">
+                                            <ListBox.ItemTemplate>
+                                                <DataTemplate DataType="vm:TemplateFieldItem">
+                                                    <Grid ColumnDefinitions="220,*" ColumnSpacing="12" Margin="0,4">
+                                                        <TextBlock Text="{Binding Name}"
+                                                                   Foreground="#526070"
+                                                                   TextWrapping="Wrap"/>
+                                                        <TextBlock Grid.Column="1"
+                                                                   Text="{Binding Value}"
+                                                                   Foreground="#142033"
+                                                                   TextWrapping="Wrap"/>
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ListBox.ItemTemplate>
+                                        </ListBox>
                                     </Grid>
                                 </Border>
+                                <Grid Grid.Row="4" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="8">
+                                    <Grid ColumnDefinitions="100,*" ColumnSpacing="10">
+                                        <TextBlock Text="Họ tên" Classes="label" VerticalAlignment="Center"/>
+                                        <TextBox Grid.Column="1" Text="{Binding PersonName}"/>
+                                    </Grid>
+                                    <Grid Grid.Row="1" ColumnDefinitions="100,*" ColumnSpacing="10">
+                                        <TextBlock Text="CCCD" Classes="label" VerticalAlignment="Center"/>
+                                        <TextBox Grid.Column="1" Text="{Binding PersonCitizenId}" PlaceholderText="Nhập 12 số khi tạo/cập nhật"/>
+                                    </Grid>
+                                    <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                        <TextBlock Text="Thông tin bổ sung theo template"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="#142033"
+                                                   VerticalAlignment="Center"/>
+                                        <Button Grid.Column="1"
+                                                Command="{Binding LoadManualTemplateFieldsCommand}"
+                                                Content="Nạp cột"/>
+                                    </Grid>
+                                    <ScrollViewer Grid.Row="3"
+                                                  MaxHeight="260"
+                                                  VerticalScrollBarVisibility="Auto"
+                                                  HorizontalScrollBarVisibility="Disabled">
+                                        <ItemsControl ItemsSource="{Binding ManualTemplateFields}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate DataType="vm:ManualTemplateFieldItem">
+                                                    <Grid ColumnDefinitions="220,*" ColumnSpacing="10" Margin="0,4">
+                                                        <TextBlock Text="{Binding Name}"
+                                                                   Classes="label"
+                                                                   TextWrapping="Wrap"
+                                                                   VerticalAlignment="Center"/>
+                                                        <TextBox Grid.Column="1" Text="{Binding Value}"/>
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                    <Grid Grid.Row="4" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                                        <TextBlock Text="Tạo mới nếu chưa chọn hồ sơ; cập nhật nếu đã chọn."
+                                                   Foreground="#526070"
+                                                   TextWrapping="Wrap"
+                                                   VerticalAlignment="Center"/>
+                                        <Button Grid.Column="1" Command="{Binding SavePersonCommand}" Content="Lưu hồ sơ"/>
+                                        <Button Grid.Column="2" Command="{Binding DeleteSelectedPersonCommand}" Content="Ẩn hồ sơ"/>
+                                    </Grid>
+                                    <Grid Grid.Row="5" ColumnDefinitions="100,*,Auto" ColumnSpacing="10">
+                                        <TextBlock Text="Khôi phục ID" Classes="label" VerticalAlignment="Center"/>
+                                        <TextBox Grid.Column="1" Text="{Binding RestorePersonId}"/>
+                                        <Button Grid.Column="2" Command="{Binding RestorePersonByIdCommand}" Content="Khôi phục"/>
+                                    </Grid>
+                                </Grid>
                             </Grid>
                         </Border>
                     </Grid>
@@ -285,10 +485,11 @@
                 </Border>
             </Grid>
 
-            <TextBlock Grid.Row="3"
+            <TextBlock Grid.Row="4"
                        Text="MVP showcase: import template chính thức, lưu SQLite cục bộ, backup trước import, ghi nhật ký."
                        Foreground="#526070"/>
         </Grid>
+        </ScrollViewer>
     </Panel>
 
 </Window>

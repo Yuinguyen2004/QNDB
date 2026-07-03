@@ -5,7 +5,10 @@ using ReserveForce.Data;
 
 namespace ReserveForce.Import;
 
-public sealed class SqliteBackupCreator(ReserveForceDbContext dbContext, string? backupDirectory = null)
+public sealed class SqliteBackupCreator(
+    ReserveForceDbContext dbContext,
+    string? backupDirectory = null,
+    string? passphrase = null)
 {
     public async Task<string> CreateBeforeImportBackupAsync(CancellationToken cancellationToken = default)
     {
@@ -20,6 +23,11 @@ public sealed class SqliteBackupCreator(ReserveForceDbContext dbContext, string?
     public async Task<string> CreateBeforeRestoreBackupAsync(CancellationToken cancellationToken = default)
     {
         return await CreateBackupAsync("before-restore", cancellationToken);
+    }
+
+    public async Task<string> CreateBeforeMigrationBackupAsync(CancellationToken cancellationToken = default)
+    {
+        return await CreateBackupAsync("before-migration", cancellationToken);
     }
 
     private async Task<string> CreateBackupAsync(string filePrefix, CancellationToken cancellationToken)
@@ -40,7 +48,8 @@ public sealed class SqliteBackupCreator(ReserveForceDbContext dbContext, string?
 
         try
         {
-            await using var destination = new SqliteConnection($"Data Source={destinationPath}");
+            var backupPassphrase = passphrase ?? ReserveForceDbContextOptions.PassphraseFrom(source);
+            await using var destination = ReserveForceDbContextOptions.CreateSqliteConnection(destinationPath, backupPassphrase);
             await destination.OpenAsync(cancellationToken);
             source.BackupDatabase(destination);
         }

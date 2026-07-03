@@ -44,12 +44,11 @@ public partial class MainWindow : Window
             return;
         }
 
-        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "Chọn nơi lưu database SQLite",
-            SuggestedFileName = "qndb-showcase.db",
-            DefaultExtension = "db",
-            FileTypeChoices =
+            Title = "Mở database SQLite",
+            AllowMultiple = false,
+            FileTypeFilter =
             [
                 new FilePickerFileType("SQLite database")
                 {
@@ -58,9 +57,9 @@ public partial class MainWindow : Window
             ]
         });
 
-        if (file is not null)
+        if (files.Count > 0)
         {
-            viewModel.DatabasePath = file.Path.LocalPath;
+            viewModel.DatabasePath = files[0].Path.LocalPath;
         }
     }
 

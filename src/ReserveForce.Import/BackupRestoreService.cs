@@ -5,13 +5,22 @@ using ReserveForce.Data;
 
 namespace ReserveForce.Import;
 
-public sealed class BackupRestoreService(ReserveForceDbContext dbContext, string? backupDirectory = null)
+public sealed class BackupRestoreService(
+    ReserveForceDbContext dbContext,
+    string? backupDirectory = null,
+    string? passphrase = null)
 {
     public async Task<BackupRestoreResult> RestoreAsync(
         string importBackupId,
         CancellationToken cancellationToken = default)
     {
-        var preflight = await new BackupRestorePreflight(dbContext).CheckAsync(importBackupId, cancellationToken);
+        if (dbContext.Database.GetDbConnection() is not SqliteConnection destination)
+        {
+            throw new NotSupportedException("Only SQLite restore is supported.");
+        }
+
+        var restorePassphrase = passphrase ?? ReserveForceDbContextOptions.PassphraseFrom(destination);
+        var preflight = await new BackupRestorePreflight(dbContext, restorePassphrase).CheckAsync(importBackupId, cancellationToken);
         if (!preflight.CanRestore)
         {
             return new BackupRestoreResult(false, preflight.Status, null);
@@ -22,6 +31,16 @@ public sealed class BackupRestoreService(ReserveForceDbContext dbContext, string
         var backup = await dbContext.ImportBackups
             .AsNoTracking()
             .SingleAsync(item => item.Id == importBackupId, cancellationToken);
+        var restoreSourceEvidence = new ImportBackup
+        {
+            Id = backup.Id,
+            ImportBatchId = backup.ImportBatchId,
+            BackupFileName = backup.BackupFileName,
+            BackupPath = backup.BackupPath,
+            BackupFileHash = backup.BackupFileHash,
+            BackupType = backup.BackupType,
+            CreatedAt = backup.CreatedAt
+        };
         var beforeRestoreEvidence = new ImportBackup
         {
             Id = beforeRestore.Id,
@@ -32,11 +51,6 @@ public sealed class BackupRestoreService(ReserveForceDbContext dbContext, string
             CreatedAt = beforeRestore.CreatedAt
         };
 
-        if (dbContext.Database.GetDbConnection() is not SqliteConnection destination)
-        {
-            throw new NotSupportedException("Only SQLite restore is supported.");
-        }
-
         var openedHere = destination.State != ConnectionState.Open;
         if (openedHere)
         {
@@ -45,7 +59,10 @@ public sealed class BackupRestoreService(ReserveForceDbContext dbContext, string
 
         try
         {
-            await using var source = new SqliteConnection($"Data Source={backup.BackupPath};Mode=ReadOnly");
+            await using var source = ReserveForceDbContextOptions.CreateSqliteConnection(
+                backup.BackupPath,
+                restorePassphrase,
+                SqliteOpenMode.ReadOnly);
             await source.OpenAsync(cancellationToken);
             source.BackupDatabase(destination);
         }
@@ -58,6 +75,11 @@ public sealed class BackupRestoreService(ReserveForceDbContext dbContext, string
         }
 
         dbContext.ChangeTracker.Clear();
+        if (!await dbContext.ImportBackups.AnyAsync(item => item.Id == restoreSourceEvidence.Id, cancellationToken))
+        {
+            dbContext.ImportBackups.Add(restoreSourceEvidence);
+        }
+
         if (!await dbContext.ImportBackups.AnyAsync(item => item.Id == beforeRestoreEvidence.Id, cancellationToken))
         {
             dbContext.ImportBackups.Add(beforeRestoreEvidence);

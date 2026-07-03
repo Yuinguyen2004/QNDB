@@ -128,6 +128,63 @@ public sealed class StagedCccdQualityScannerTests
     }
 
     [Fact]
+    public async Task RequiredSheetOneCellCreatesTemplateError()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync();
+        var batch = await SeedBatchAsync(database.Context, citizenIdNormalized: "079123456789");
+        batch.Rows.Single().RawJson = """
+                                      {
+                                        "full_name_raw": "TEST PERSON",
+                                        "sheet1_cells": [
+                                          {
+                                            "column_letter": "F",
+                                            "header": "Họ và tên*",
+                                            "is_required": true,
+                                            "value": null
+                                          }
+                                        ]
+                                      }
+                                      """;
+        await database.Context.SaveChangesAsync();
+
+        await new StagedCccdQualityScanner(database.Context).ScanAsync(batch.Id);
+
+        var issue = await database.Context.DataQualityIssues.SingleAsync(issue =>
+            issue.IssueCode == "MISSING_REQUIRED_FIELD");
+        Assert.Equal("WARNING", issue.Severity);
+        Assert.Equal("Họ và tên*", issue.FieldName);
+    }
+
+    [Fact]
+    public async Task InvalidSheetOneLookupCreatesTemplateError()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync();
+        var batch = await SeedBatchAsync(database.Context, citizenIdNormalized: "079123456789");
+        batch.Rows.Single().RawJson = """
+                                      {
+                                        "full_name_raw": "TEST PERSON",
+                                        "sheet1_cells": [
+                                          {
+                                            "column_letter": "G",
+                                            "header": "Giới tính",
+                                            "is_required": false,
+                                            "validation_values": ["Nam", "Nữ"],
+                                            "value": "Khác"
+                                          }
+                                        ]
+                                      }
+                                      """;
+        await database.Context.SaveChangesAsync();
+
+        await new StagedCccdQualityScanner(database.Context).ScanAsync(batch.Id);
+
+        var issue = await database.Context.DataQualityIssues.SingleAsync(issue =>
+            issue.IssueCode == "INVALID_LOOKUP_VALUE");
+        Assert.Equal("WARNING", issue.Severity);
+        Assert.Equal("Giới tính", issue.FieldName);
+    }
+
+    [Fact]
     public async Task MissingFullNameRowsAreSkippedByCommit()
     {
         await using var database = await SqliteTestDatabase.CreateAsync();

@@ -17,15 +17,33 @@ public static class ShowcaseCli
 
         var command = args[0];
         var options = ParseOptions(args.Skip(1));
-        var databasePath = options.GetValueOrDefault("--database", "data/qndb-showcase.db");
+        if (command == "fake-workbook")
+        {
+            return FakeWorkbook(options);
+        }
 
-        await using var dbContext = CreateDbContext(databasePath);
-        await dbContext.Database.EnsureCreatedAsync(cancellationToken);
+        var databasePath = options.GetValueOrDefault("--database", "data/qndb-showcase.db");
+        var passphrase = options.GetValueOrDefault("--passphrase");
+
+        await using var dbContext = CreateDbContext(databasePath, passphrase);
+        await EnsureDatabaseReadyAsync(dbContext, databasePath, cancellationToken);
 
         switch (command)
         {
             case "import":
                 return await ImportAsync(dbContext, options, databasePath, cancellationToken);
+            case "commit":
+                return await CommitAsync(dbContext, options, databasePath, cancellationToken);
+            case "resolve-conflict":
+                return await ResolveConflictAsync(dbContext, options, cancellationToken);
+            case "person-create":
+                return await CreatePersonAsync(dbContext, options, cancellationToken);
+            case "person-update":
+                return await UpdatePersonAsync(dbContext, options, cancellationToken);
+            case "person-delete":
+                return await DeletePersonAsync(dbContext, options, cancellationToken);
+            case "person-restore":
+                return await RestorePersonAsync(dbContext, options, cancellationToken);
             case "status":
                 await PrintStatusAsync(dbContext, databasePath, cancellationToken);
                 return 0;
@@ -45,6 +63,35 @@ public static class ShowcaseCli
                 PrintHelp();
                 return 2;
         }
+    }
+
+    private static int FakeWorkbook(IReadOnlyDictionary<string, string> options)
+    {
+        if (!options.TryGetValue("--template", out var templatePath) || string.IsNullOrWhiteSpace(templatePath))
+        {
+            Console.Error.WriteLine("Thiếu --template <file-template.xlsx>.");
+            return 2;
+        }
+
+        if (!options.TryGetValue("--output", out var outputPath) || string.IsNullOrWhiteSpace(outputPath))
+        {
+            Console.Error.WriteLine("Thiếu --output <file-fake.xlsx>.");
+            return 2;
+        }
+
+        try
+        {
+            new FakePilotWorkbookGenerator().Generate(templatePath, outputPath);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException)
+        {
+            Console.Error.WriteLine($"Không tạo được workbook fake: {ex.Message}");
+            return 1;
+        }
+
+        Console.WriteLine("Đã tạo workbook fake cho pilot.");
+        Console.WriteLine($"File: {outputPath}");
+        return 0;
     }
 
     private static async Task<int> BackupAsync(
@@ -68,9 +115,11 @@ public static class ShowcaseCli
         string databasePath,
         CancellationToken cancellationToken)
     {
-        if (!options.TryGetValue("--backup-id", out var backupId) || string.IsNullOrWhiteSpace(backupId))
+        var hasBackupId = options.TryGetValue("--backup-id", out var backupId) && !string.IsNullOrWhiteSpace(backupId);
+        var hasBackupFile = options.TryGetValue("--backup-file", out var backupFile) && !string.IsNullOrWhiteSpace(backupFile);
+        if (hasBackupId == hasBackupFile)
         {
-            Console.Error.WriteLine("Thiếu --backup-id <id-backup>.");
+            Console.Error.WriteLine("Restore cần đúng một trong --backup-id <id-backup> hoặc --backup-file <file.rfbackup>.");
             return 2;
         }
 
@@ -81,7 +130,9 @@ public static class ShowcaseCli
         }
 
         var backupDirectory = options.GetValueOrDefault("--backup-dir", Path.Combine(Path.GetDirectoryName(databasePath)!, "backups"));
-        var result = await new BackupRestoreService(dbContext, backupDirectory).RestoreAsync(backupId, cancellationToken);
+        var result = hasBackupFile
+            ? await new ExternalBackupRestoreService(dbContext, backupDirectory).RestoreFileAsync(backupFile!, cancellationToken)
+            : await new BackupRestoreService(dbContext, backupDirectory).RestoreAsync(backupId!, cancellationToken);
         if (!result.Restored)
         {
             Console.Error.WriteLine($"Không thể phục hồi: {result.Status}");
@@ -137,22 +188,195 @@ public static class ShowcaseCli
         }
 
         var backupDirectory = options.GetValueOrDefault("--backup-dir", Path.Combine(Path.GetDirectoryName(databasePath)!, "backups"));
-        var batch = await new OfficialTemplateImportPipeline(dbContext, backupDirectory)
-            .RunAsync(workbookPath, cancellationToken);
+        var pipeline = new OfficialTemplateImportPipeline(dbContext, backupDirectory);
+        var batch = options.ContainsKey("--review-only")
+            ? await pipeline.StageForReviewAsync(workbookPath, cancellationToken)
+            : await pipeline.RunAsync(workbookPath, cancellationToken);
 
-        Console.WriteLine("Nhập template chính thức hoàn tất.");
+        Console.WriteLine(options.ContainsKey("--review-only")
+            ? "Đã rà soát template chính thức. Chưa commit dữ liệu."
+            : "Nhập template chính thức hoàn tất.");
+        await PrintBatchAsync(dbContext, batch.Id, cancellationToken);
+        if (!options.ContainsKey("--review-only"))
+        {
+            await PrintStatusAsync(dbContext, databasePath, cancellationToken);
+        }
+        return 0;
+    }
+
+    private static async Task<int> CommitAsync(
+        ReserveForceDbContext dbContext,
+        IReadOnlyDictionary<string, string> options,
+        string databasePath,
+        CancellationToken cancellationToken)
+    {
+        if (!options.TryGetValue("--batch-id", out var batchId) || string.IsNullOrWhiteSpace(batchId))
+        {
+            Console.Error.WriteLine("Thiếu --batch-id <id-lô-import>.");
+            return 2;
+        }
+
+        if (!options.ContainsKey("--confirm"))
+        {
+            Console.Error.WriteLine("Commit import cần --confirm để xác nhận ghi dữ liệu.");
+            return 2;
+        }
+
+        var backupDirectory = options.GetValueOrDefault("--backup-dir", Path.Combine(Path.GetDirectoryName(Path.GetFullPath(databasePath))!, "backups"));
+        var batch = await new OfficialTemplateImportPipeline(dbContext, backupDirectory)
+            .CommitReviewedAsync(batchId, cancellationToken);
+
+        Console.WriteLine("Đã commit lô import đã rà soát.");
         await PrintBatchAsync(dbContext, batch.Id, cancellationToken);
         await PrintStatusAsync(dbContext, databasePath, cancellationToken);
         return 0;
     }
 
-    private static ReserveForceDbContext CreateDbContext(string databasePath)
+    private static async Task<int> ResolveConflictAsync(
+        ReserveForceDbContext dbContext,
+        IReadOnlyDictionary<string, string> options,
+        CancellationToken cancellationToken)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(databasePath))!);
-        var options = new DbContextOptionsBuilder<ReserveForceDbContext>()
-            .UseSqlite($"Data Source={databasePath}")
-            .Options;
-        return new ReserveForceDbContext(options);
+        if (!options.TryGetValue("--conflict-id", out var conflictId) || string.IsNullOrWhiteSpace(conflictId))
+        {
+            Console.Error.WriteLine("Thiếu --conflict-id <id-xung-đột>.");
+            return 2;
+        }
+
+        if (!options.TryGetValue("--action", out var action) || string.IsNullOrWhiteSpace(action))
+        {
+            Console.Error.WriteLine("Thiếu --action <KEEP_EXISTING|UPDATE_FROM_IMPORT|SKIP_IMPORT_ROW>.");
+            return 2;
+        }
+
+        try
+        {
+            await new MinimalConflictResolver(dbContext).ResolveAsync(conflictId, action, cancellationToken);
+        }
+        catch (ArgumentException ex)
+        {
+            Console.Error.WriteLine(ex.Message);
+            return 2;
+        }
+
+        Console.WriteLine($"Đã xử lý xung đột: {action}.");
+        return 0;
+    }
+
+    private static async Task<int> CreatePersonAsync(
+        ReserveForceDbContext dbContext,
+        IReadOnlyDictionary<string, string> options,
+        CancellationToken cancellationToken)
+    {
+        if (!options.TryGetValue("--name", out var name) || string.IsNullOrWhiteSpace(name))
+        {
+            Console.Error.WriteLine("Thiếu --name <họ-tên>.");
+            return 2;
+        }
+
+        try
+        {
+            var person = await new PersonnelCrudService(dbContext)
+                .CreateAsync(name, options.GetValueOrDefault("--citizen-id"), cancellationToken: cancellationToken);
+            Console.WriteLine("Đã tạo hồ sơ.");
+            Console.WriteLine($"ID: {person.Id}");
+            Console.WriteLine($"Họ tên: {person.FullName}");
+            return 0;
+        }
+        catch (ArgumentException ex)
+        {
+            Console.Error.WriteLine(ex.Message);
+            return 2;
+        }
+        catch (DbUpdateException)
+        {
+            Console.Error.WriteLine("Không lưu được hồ sơ. CCCD có thể đã tồn tại.");
+            return 1;
+        }
+    }
+
+    private static async Task<int> UpdatePersonAsync(
+        ReserveForceDbContext dbContext,
+        IReadOnlyDictionary<string, string> options,
+        CancellationToken cancellationToken)
+    {
+        if (!options.TryGetValue("--id", out var id) || string.IsNullOrWhiteSpace(id))
+        {
+            Console.Error.WriteLine("Thiếu --id <id-hồ-sơ>.");
+            return 2;
+        }
+
+        if (!options.TryGetValue("--name", out var name) || string.IsNullOrWhiteSpace(name))
+        {
+            Console.Error.WriteLine("Thiếu --name <họ-tên>.");
+            return 2;
+        }
+
+        try
+        {
+            var person = await new PersonnelCrudService(dbContext)
+                .UpdateAsync(id, name, options.GetValueOrDefault("--citizen-id"), cancellationToken: cancellationToken);
+            Console.WriteLine("Đã cập nhật hồ sơ.");
+            Console.WriteLine($"ID: {person.Id}");
+            Console.WriteLine($"Họ tên: {person.FullName}");
+            return 0;
+        }
+        catch (ArgumentException ex)
+        {
+            Console.Error.WriteLine(ex.Message);
+            return 2;
+        }
+        catch (DbUpdateException)
+        {
+            Console.Error.WriteLine("Không lưu được hồ sơ. CCCD có thể đã tồn tại.");
+            return 1;
+        }
+    }
+
+    private static async Task<int> DeletePersonAsync(
+        ReserveForceDbContext dbContext,
+        IReadOnlyDictionary<string, string> options,
+        CancellationToken cancellationToken)
+    {
+        if (!options.TryGetValue("--id", out var id) || string.IsNullOrWhiteSpace(id))
+        {
+            Console.Error.WriteLine("Thiếu --id <id-hồ-sơ>.");
+            return 2;
+        }
+
+        await new PersonnelCrudService(dbContext).SoftDeleteAsync(id, cancellationToken);
+        Console.WriteLine("Đã ẩn hồ sơ.");
+        return 0;
+    }
+
+    private static async Task<int> RestorePersonAsync(
+        ReserveForceDbContext dbContext,
+        IReadOnlyDictionary<string, string> options,
+        CancellationToken cancellationToken)
+    {
+        if (!options.TryGetValue("--id", out var id) || string.IsNullOrWhiteSpace(id))
+        {
+            Console.Error.WriteLine("Thiếu --id <id-hồ-sơ>.");
+            return 2;
+        }
+
+        await new PersonnelCrudService(dbContext).RestoreAsync(id, cancellationToken);
+        Console.WriteLine("Đã khôi phục hồ sơ.");
+        return 0;
+    }
+
+    private static ReserveForceDbContext CreateDbContext(string databasePath, string? passphrase)
+    {
+        return new ReserveForceDbContext(ReserveForceDbContextOptions.CreateSqlite(databasePath, passphrase));
+    }
+
+    private static async Task EnsureDatabaseReadyAsync(
+        ReserveForceDbContext dbContext,
+        string databasePath,
+        CancellationToken cancellationToken)
+    {
+        var backupDirectory = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(databasePath))!, "backups");
+        await new DatabaseSchemaMigrator(dbContext, backupDirectory).MigrateAsync(cancellationToken);
     }
 
     private static async Task PrintBatchAsync(
@@ -286,12 +510,20 @@ public static class ShowcaseCli
     {
         Console.WriteLine("Quản lý Quân nhân Dự bị - MVP");
         Console.WriteLine("Lệnh:");
-        Console.WriteLine("  import --workbook <file.xlsx> [--database data/qndb-showcase.db] [--backup-dir data/backups]");
+        Console.WriteLine("  import --workbook <file.xlsx> [--review-only] [--database data/qndb-showcase.db] [--backup-dir data/backups]");
+        Console.WriteLine("  commit --batch-id <id> --confirm [--database data/qndb-showcase.db] [--backup-dir data/backups]");
+        Console.WriteLine("  resolve-conflict --conflict-id <id> --action <KEEP_EXISTING|UPDATE_FROM_IMPORT|SKIP_IMPORT_ROW> [--database data/qndb-showcase.db]");
+        Console.WriteLine("  person-create --name <họ-tên> [--citizen-id <cccd>] [--database data/qndb-showcase.db]");
+        Console.WriteLine("  person-update --id <id> --name <họ-tên> [--citizen-id <cccd>] [--database data/qndb-showcase.db]");
+        Console.WriteLine("  person-delete --id <id> [--database data/qndb-showcase.db]");
+        Console.WriteLine("  person-restore --id <id> [--database data/qndb-showcase.db]");
         Console.WriteLine("  backup [--database data/qndb-showcase.db] [--backup-dir data/backups]");
-        Console.WriteLine("  restore --backup-id <id> --confirm [--database data/qndb-showcase.db] [--backup-dir data/backups]");
+        Console.WriteLine("  restore (--backup-id <id> | --backup-file <file.rfbackup>) --confirm [--database data/qndb-showcase.db] [--backup-dir data/backups]");
         Console.WriteLine("  export --template <template.xlsx> --output <output.xlsx> [--database data/qndb-showcase.db]");
+        Console.WriteLine("  fake-workbook --template <template.xlsx> --output <fake.xlsx>");
         Console.WriteLine("  people [--search <text-or-last4>] [--limit <1-50>] [--database data/qndb-showcase.db]");
         Console.WriteLine("  status [--database data/qndb-showcase.db]");
         Console.WriteLine("  backups [--database data/qndb-showcase.db]");
+        Console.WriteLine("  Thêm --passphrase <mật-khẩu> cho các lệnh mở database mã hóa.");
     }
 }

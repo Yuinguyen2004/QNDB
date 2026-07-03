@@ -83,6 +83,31 @@ public sealed class StagedCccdConflictDetectorTests
     }
 
     [Fact]
+    public async Task UpdateFromImportUpdatesExistingPersonAndAuditsDiff()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync();
+        var existing = await SeedPersonAsync(database.Context, "079123456789");
+        var batch = await SeedRowAsync(database.Context, "079123456789");
+        await new StagedCccdConflictDetector(database.Context).DetectAsync(batch.Id);
+        var conflict = await database.Context.ImportConflicts.SingleAsync();
+
+        await new MinimalConflictResolver(database.Context).ResolveAsync(conflict.Id, "UPDATE_FROM_IMPORT");
+        await new MinimalImportCommitter(database.Context).CommitAsync(batch.Id);
+
+        var person = await database.Context.QuanNhan.SingleAsync();
+        Assert.Equal(existing.Id, person.Id);
+        Assert.Equal("INCOMING", person.FullName);
+        Assert.Equal("UPDATED", (await database.Context.ImportRows.SingleAsync()).CommitOutcome);
+
+        var audit = await database.Context.AuditLogs.SingleAsync(log => log.Action == "PERSON_UPDATED");
+        Assert.Equal("quan_nhan", audit.EntityType);
+        Assert.Equal(existing.Id, audit.EntityId);
+        Assert.Contains("full_name", audit.ChangedFieldsJson);
+        Assert.Contains("EXISTING", audit.ChangedFieldsJson);
+        Assert.Contains("INCOMING", audit.ChangedFieldsJson);
+    }
+
+    [Fact]
     public async Task RejectsUnsupportedConflictAction()
     {
         await using var database = await SqliteTestDatabase.CreateAsync();
@@ -92,7 +117,7 @@ public sealed class StagedCccdConflictDetectorTests
         var conflict = await database.Context.ImportConflicts.SingleAsync();
 
         await Assert.ThrowsAsync<ArgumentException>(
-            () => new MinimalConflictResolver(database.Context).ResolveAsync(conflict.Id, "UPDATE_FROM_IMPORT"));
+            () => new MinimalConflictResolver(database.Context).ResolveAsync(conflict.Id, "DELETE_EXISTING"));
     }
 
     private static async Task<QuanNhan> SeedPersonAsync(ReserveForceDbContext dbContext, string citizenId)

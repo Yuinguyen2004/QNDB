@@ -5,17 +5,29 @@ namespace ReserveForce.Import;
 
 public sealed class PersonnelListQuery(ReserveForceDbContext dbContext)
 {
+    public Task<IReadOnlyList<PersonnelListItem>> ListFirstAsync(
+        int limit,
+        string? searchTerm,
+        CancellationToken cancellationToken)
+    {
+        return ListFirstAsync(limit, searchTerm, missingCitizenIdOnly: false, cancellationToken);
+    }
+
     public async Task<IReadOnlyList<PersonnelListItem>> ListFirstAsync(
         int limit = 50,
         string? searchTerm = null,
+        bool missingCitizenIdOnly = false,
         CancellationToken cancellationToken = default)
     {
         var people = await dbContext.QuanNhan
+            .Where(person => person.DeletedAt == null)
             .Select(person => new
             {
                 person.FullName,
                 CitizenId = person.CitizenIdNormalized,
-                person.CreatedAt
+                person.CreatedAt,
+                person.Id,
+                person.SourceRawJson
             })
             .ToListAsync(cancellationToken);
 
@@ -29,13 +41,22 @@ public sealed class PersonnelListQuery(ReserveForceDbContext dbContext)
                 .ToList();
         }
 
+        if (missingCitizenIdOnly)
+        {
+            people = people
+                .Where(person => string.IsNullOrWhiteSpace(person.CitizenId))
+                .ToList();
+        }
+
         return people
             .OrderBy(person => person.CreatedAt)
             .Take(limit)
             .Select(person => new PersonnelListItem(
+                person.Id,
                 person.FullName,
                 MaskCitizenId(person.CitizenId),
-                person.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd")))
+                person.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd"),
+                person.SourceRawJson))
             .ToList();
     }
 
@@ -51,4 +72,9 @@ public sealed class PersonnelListQuery(ReserveForceDbContext dbContext)
     }
 }
 
-public sealed record PersonnelListItem(string FullName, string MaskedCitizenId, string CreatedAt);
+public sealed record PersonnelListItem(
+    string Id,
+    string FullName,
+    string MaskedCitizenId,
+    string CreatedAt,
+    string? SourceRawJson);

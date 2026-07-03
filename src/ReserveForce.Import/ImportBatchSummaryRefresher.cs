@@ -14,7 +14,10 @@ public sealed class ImportBatchSummaryRefresher(ReserveForceDbContext dbContext)
         batch.TotalRows = await dbContext.ImportRows
             .CountAsync(row => row.ImportBatchId == importBatchId, cancellationToken);
         batch.SuccessRows = await dbContext.ImportRows
-            .CountAsync(row => row.ImportBatchId == importBatchId && row.CommitOutcome == "CREATED", cancellationToken);
+            .CountAsync(row =>
+                row.ImportBatchId == importBatchId &&
+                (row.CommitOutcome == "CREATED" || row.CommitOutcome == "UPDATED"),
+                cancellationToken);
         batch.WarningRows = await CountIssueRowsAsync(importBatchId, "WARNING", cancellationToken);
         batch.ErrorRows = await CountIssueRowsAsync(importBatchId, "ERROR", cancellationToken);
         batch.ConflictRows = await dbContext.ImportConflicts

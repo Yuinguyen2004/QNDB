@@ -21,6 +21,14 @@ public sealed class ManualBackupService(ReserveForceDbContext dbContext, string?
             cancellationToken);
     }
 
+    public async Task<ImportBackup> CreateBeforeMigrationAsync(CancellationToken cancellationToken = default)
+    {
+        return await CreateBackupAsync(
+            creator => creator.CreateBeforeMigrationBackupAsync(cancellationToken),
+            "BEFORE_MIGRATION",
+            cancellationToken);
+    }
+
     private async Task<ImportBackup> CreateBackupAsync(
         Func<SqliteBackupCreator, Task<string>> createBackup,
         string backupType,

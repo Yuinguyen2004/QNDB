@@ -1,9 +1,14 @@
 using ReserveForce.Data;
+using ReserveForce.Import;
+using ReserveForce.Template;
+using Microsoft.EntityFrameworkCore;
 
 namespace ReserveForce.Tests;
 
 public sealed class ShowcaseCliTests
 {
+    private static readonly string WorkbookPath = OfficialWorkbookFixture.GetPath();
+
     [Fact]
     public async Task StatusPrintsExistingDatabaseSummary()
     {
@@ -110,6 +115,66 @@ public sealed class ShowcaseCliTests
             {
                 Directory.Delete(backupDirectory, recursive: true);
             }
+        }
+    }
+
+    [Fact]
+    public async Task PassphraseOptionCreatesEncryptedDatabaseWithoutPrintingPassphrase()
+    {
+        var databasePath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.db");
+        const string passphrase = "cli-passphrase";
+        var originalOut = Console.Out;
+        await using var writer = new StringWriter();
+        Console.SetOut(writer);
+
+        try
+        {
+            var exitCode = await ShowcaseCli.RunAsync([
+                "person-create",
+                "--database", databasePath,
+                "--passphrase", passphrase,
+                "--name", "CLI ENCRYPTED"
+            ]);
+
+            Assert.Equal(0, exitCode);
+            Assert.DoesNotContain(passphrase, writer.ToString());
+            await AssertCannotOpenAsync(databasePath, null);
+            await AssertCannotOpenAsync(databasePath, "wrong-passphrase");
+            await using var context = new ReserveForceDbContext(
+                ReserveForceDbContextOptions.CreateSqlite(databasePath, passphrase));
+            Assert.Equal("CLI ENCRYPTED", (await context.QuanNhan.SingleAsync()).FullName);
+        }
+        finally
+        {
+            Console.SetOut(originalOut);
+            DeleteSqliteFiles(databasePath);
+        }
+    }
+
+    [OfficialWorkbookFact]
+    public async Task FakeWorkbookCommandWritesOfficialTemplateCopy()
+    {
+        var outputPath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.xlsx");
+        var originalOut = Console.Out;
+        await using var writer = new StringWriter();
+        Console.SetOut(writer);
+
+        try
+        {
+            var exitCode = await ShowcaseCli.RunAsync([
+                "fake-workbook",
+                "--template", WorkbookPath,
+                "--output", outputPath
+            ]);
+
+            Assert.Equal(0, exitCode);
+            Assert.Contains("Đã tạo workbook fake cho pilot.", writer.ToString());
+            Assert.True(OfficialTemplateDetector.IsOfficialTemplate(outputPath));
+        }
+        finally
+        {
+            Console.SetOut(originalOut);
+            File.Delete(outputPath);
         }
     }
 
@@ -259,6 +324,176 @@ public sealed class ShowcaseCliTests
     }
 
     [Fact]
+    public async Task CommitImportRequiresExplicitConfirm()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync();
+        database.Context.ImportBatches.Add(new ImportBatch
+        {
+            SourceType = "OFFICIAL_TEMPLATE",
+            Status = "PENDING"
+        });
+        await database.Context.SaveChangesAsync();
+        var batch = database.Context.ImportBatches.Single();
+        var originalError = Console.Error;
+        await using var writer = new StringWriter();
+        Console.SetError(writer);
+
+        try
+        {
+            var exitCode = await ShowcaseCli.RunAsync([
+                "commit",
+                "--database", database.Path,
+                "--batch-id", batch.Id
+            ]);
+
+            Assert.Equal(2, exitCode);
+            Assert.Contains("--confirm", writer.ToString());
+        }
+        finally
+        {
+            Console.SetError(originalError);
+        }
+    }
+
+    [OfficialWorkbookFact]
+    public async Task ReviewOnlyImportCanBeCommittedAfterConfirmation()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync();
+        var backupDirectory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        var originalOut = Console.Out;
+
+        try
+        {
+            await using var reviewWriter = new StringWriter();
+            Console.SetOut(reviewWriter);
+            var reviewExitCode = await ShowcaseCli.RunAsync([
+                "import",
+                "--database", database.Path,
+                "--backup-dir", backupDirectory,
+                "--workbook", WorkbookPath,
+                "--review-only"
+            ]);
+
+            var batch = database.Context.ImportBatches.Single();
+            Assert.Equal(0, reviewExitCode);
+            Assert.Contains("Chưa commit dữ liệu", reviewWriter.ToString());
+            Assert.Equal("PENDING", batch.Status);
+            Assert.Equal(0, database.Context.QuanNhan.Count());
+            Assert.Equal(0, database.Context.ImportBackups.Count());
+
+            await using var commitWriter = new StringWriter();
+            Console.SetOut(commitWriter);
+            var commitExitCode = await ShowcaseCli.RunAsync([
+                "commit",
+                "--database", database.Path,
+                "--backup-dir", backupDirectory,
+                "--batch-id", batch.Id,
+                "--confirm"
+            ]);
+
+            database.Context.ChangeTracker.Clear();
+            Assert.Equal(0, commitExitCode);
+            Assert.Contains("Đã commit lô import đã rà soát.", commitWriter.ToString());
+            Assert.Equal("IMPORTED", database.Context.ImportBatches.Single().Status);
+            Assert.Equal(285, database.Context.QuanNhan.Count());
+            Assert.Equal("BEFORE_IMPORT", database.Context.ImportBackups.Single().BackupType);
+        }
+        finally
+        {
+            Console.SetOut(originalOut);
+            if (Directory.Exists(backupDirectory))
+            {
+                Directory.Delete(backupDirectory, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task ResolveConflictCommandSetsAction()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync();
+        var conflict = new ImportConflict
+        {
+            ImportBatchId = "batch-id",
+            ImportRowId = "row-id",
+            ExistingQuanNhanId = "person-id",
+            ConflictType = "CITIZEN_ID_EXISTS",
+            Status = "PENDING"
+        };
+        database.Context.ImportConflicts.Add(conflict);
+        await database.Context.SaveChangesAsync();
+        var originalOut = Console.Out;
+        await using var writer = new StringWriter();
+        Console.SetOut(writer);
+
+        try
+        {
+            var exitCode = await ShowcaseCli.RunAsync([
+                "resolve-conflict",
+                "--database", database.Path,
+                "--conflict-id", conflict.Id,
+                "--action", "UPDATE_FROM_IMPORT"
+            ]);
+
+            database.Context.ChangeTracker.Clear();
+            var resolved = database.Context.ImportConflicts.Single();
+            Assert.Equal(0, exitCode);
+            Assert.Contains("UPDATE_FROM_IMPORT", writer.ToString());
+            Assert.Equal("RESOLVED", resolved.Status);
+            Assert.Equal("UPDATE_FROM_IMPORT", resolved.ResolvedAction);
+        }
+        finally
+        {
+            Console.SetOut(originalOut);
+        }
+    }
+
+    [Fact]
+    public async Task PersonCrudCommandsCreateUpdateSoftDeleteAndRestore()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync();
+        var originalOut = Console.Out;
+
+        try
+        {
+            await using var createWriter = new StringWriter();
+            Console.SetOut(createWriter);
+            Assert.Equal(0, await ShowcaseCli.RunAsync([
+                "person-create",
+                "--database", database.Path,
+                "--name", "ALPHA PERSON",
+                "--citizen-id", "123456780001"
+            ]));
+            var id = createWriter.ToString()
+                .Split(Environment.NewLine)
+                .Single(line => line.StartsWith("ID:", StringComparison.Ordinal))
+                .Replace("ID:", string.Empty, StringComparison.Ordinal)
+                .Trim();
+
+            Assert.Equal(0, await ShowcaseCli.RunAsync([
+                "person-update",
+                "--database", database.Path,
+                "--id", id,
+                "--name", "BRAVO PERSON",
+                "--citizen-id", "123456780001"
+            ]));
+            Assert.Equal(0, await ShowcaseCli.RunAsync(["person-delete", "--database", database.Path, "--id", id]));
+            database.Context.ChangeTracker.Clear();
+            Assert.NotNull(database.Context.QuanNhan.Single().DeletedAt);
+
+            Assert.Equal(0, await ShowcaseCli.RunAsync(["person-restore", "--database", database.Path, "--id", id]));
+            database.Context.ChangeTracker.Clear();
+            Assert.Null(database.Context.QuanNhan.Single().DeletedAt);
+            Assert.Equal("BRAVO PERSON", database.Context.QuanNhan.Single().FullName);
+            Assert.Equal(4, database.Context.AuditLogs.Count());
+        }
+        finally
+        {
+            Console.SetOut(originalOut);
+        }
+    }
+
+    [Fact]
     public async Task RestoreCommandRequiresExplicitConfirm()
     {
         await using var database = await SqliteTestDatabase.CreateAsync();
@@ -325,6 +560,57 @@ public sealed class ShowcaseCliTests
         }
     }
 
+    [Fact]
+    public async Task RestoreCommandRestoresExternalBackupFileWhenConfirmed()
+    {
+        await using var current = await SqliteTestDatabase.CreateAsync();
+        var backupDirectory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        var sourcePath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.rfbackup");
+        const string passphrase = "secret-passphrase";
+        current.Context.QuanNhan.Add(Person("ORIGINAL", "123456789012"));
+        await current.Context.SaveChangesAsync();
+        await using (var source = new ReserveForceDbContext(ReserveForceDbContextOptions.CreateSqlite(sourcePath)))
+        {
+            await new DatabaseSchemaMigrator(source).MigrateAsync();
+            source.QuanNhan.Add(Person("RESTORED", "210987654321"));
+            await source.SaveChangesAsync();
+        }
+
+        var originalOut = Console.Out;
+        await using var writer = new StringWriter();
+        Console.SetOut(writer);
+
+        try
+        {
+            var exitCode = await ShowcaseCli.RunAsync([
+                "restore",
+                "--database", current.Path,
+                "--backup-dir", backupDirectory,
+                "--backup-file", sourcePath,
+                "--confirm"
+            ]);
+
+            current.Context.ChangeTracker.Clear();
+            var output = writer.ToString();
+            Assert.Equal(0, exitCode);
+            Assert.Contains("Đã phục hồi database từ backup.", output);
+            Assert.DoesNotContain("210987654321", output);
+            Assert.DoesNotContain(passphrase, output);
+            Assert.Equal("RESTORED", current.Context.QuanNhan.Single().FullName);
+            Assert.Equal("EXTERNAL", current.Context.ImportBackups.Single(item => item.BackupPath == sourcePath).BackupType);
+            Assert.Contains(current.Context.ImportBackups, item => item.BackupType == "BEFORE_RESTORE");
+        }
+        finally
+        {
+            Console.SetOut(originalOut);
+            File.Delete(sourcePath);
+            if (Directory.Exists(backupDirectory))
+            {
+                Directory.Delete(backupDirectory, recursive: true);
+            }
+        }
+    }
+
     private static QuanNhan Person(string fullName)
     {
         return new QuanNhan
@@ -342,5 +628,19 @@ public sealed class ShowcaseCliTests
             FullNameNormalized = fullName,
             CitizenIdNormalized = citizenId
         };
+    }
+
+    private static async Task AssertCannotOpenAsync(string path, string? passphrase)
+    {
+        await using var context = new ReserveForceDbContext(
+            ReserveForceDbContextOptions.CreateSqlite(path, passphrase));
+        await Assert.ThrowsAnyAsync<Exception>(() => context.QuanNhan.CountAsync());
+    }
+
+    private static void DeleteSqliteFiles(string path)
+    {
+        File.Delete(path);
+        File.Delete($"{path}-wal");
+        File.Delete($"{path}-shm");
     }
 }

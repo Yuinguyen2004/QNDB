@@ -10,6 +10,36 @@ public sealed class OfficialTemplateImportPipelineTests
     private static readonly string WorkbookPath = OfficialWorkbookFixture.GetPath();
 
     [OfficialWorkbookFact]
+    public async Task StageForReviewDoesNotCommitPersonnelOrCreateBackup()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync();
+        var backupDirectory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+
+        try
+        {
+            var batch = await new OfficialTemplateImportPipeline(database.Context, backupDirectory)
+                .StageForReviewAsync(WorkbookPath);
+
+            var refreshed = await database.Context.ImportBatches.SingleAsync();
+            Assert.Equal(batch.Id, refreshed.Id);
+            Assert.Equal("PENDING", refreshed.Status);
+            Assert.Equal(897, refreshed.TotalRows);
+            Assert.True(refreshed.WarningRows > 0);
+            Assert.True(refreshed.ErrorRows > 0);
+            Assert.Equal(0, await database.Context.QuanNhan.CountAsync());
+            Assert.Equal(0, await database.Context.ImportBackups.CountAsync());
+            Assert.All(await database.Context.ImportRows.ToListAsync(), row => Assert.Null(row.CommitOutcome));
+        }
+        finally
+        {
+            if (Directory.Exists(backupDirectory))
+            {
+                Directory.Delete(backupDirectory, recursive: true);
+            }
+        }
+    }
+
+    [OfficialWorkbookFact]
     public async Task RunsCurrentMinimalOfficialTemplateImport()
     {
         await using var database = await SqliteTestDatabase.CreateAsync();
@@ -58,10 +88,7 @@ public sealed class OfficialTemplateImportPipelineTests
 
     private static async Task AssertBackupHasNoCommittedPersonnelAsync(string backupPath)
     {
-        var options = new DbContextOptionsBuilder<ReserveForceDbContext>()
-            .UseSqlite($"Data Source={backupPath}")
-            .Options;
-        await using var backupContext = new ReserveForceDbContext(options);
+        await using var backupContext = new ReserveForceDbContext(ReserveForceDbContextOptions.CreateSqlite(backupPath));
 
         Assert.Equal(0, await backupContext.QuanNhan.CountAsync());
         Assert.Equal(897, await backupContext.ImportRows.CountAsync());

@@ -28,6 +28,11 @@ public sealed class StagedCccdQualityScanner(ReserveForceDbContext dbContext)
             {
                 dbContext.DataQualityIssues.Add(NewIssue(row, "ERROR", "MISSING_FULL_NAME", "Thiếu họ và tên."));
             }
+
+            foreach (var templateIssue in CreateTemplateIssues(row))
+            {
+                dbContext.DataQualityIssues.Add(templateIssue);
+            }
         }
 
         var duplicateRows = rows
@@ -66,13 +71,75 @@ public sealed class StagedCccdQualityScanner(ReserveForceDbContext dbContext)
             : null;
     }
 
+    private static IEnumerable<DataQualityIssue> CreateTemplateIssues(ImportRow row)
+    {
+        if (row.SheetName != "1.Thông tin chung")
+        {
+            yield break;
+        }
+
+        using var document = JsonDocument.Parse(row.RawJson);
+        if (!document.RootElement.TryGetProperty("sheet1_cells", out var cells) ||
+            cells.ValueKind != JsonValueKind.Array)
+        {
+            yield break;
+        }
+
+        foreach (var cell in cells.EnumerateArray())
+        {
+            var value = ReadString(cell, "value");
+            var header = ReadString(cell, "header") ?? ReadString(cell, "column_letter") ?? "sheet1";
+            if (ReadBool(cell, "is_required") && Clean(value) is null)
+            {
+                yield return NewIssue(row, "WARNING", "MISSING_REQUIRED_FIELD", $"Thiếu trường bắt buộc: {header}.", header);
+                continue;
+            }
+
+            if (Clean(value) is null ||
+                !cell.TryGetProperty("validation_values", out var values) ||
+                values.ValueKind != JsonValueKind.Array ||
+                !values.EnumerateArray().Any())
+            {
+                continue;
+            }
+
+            var allowed = values
+                .EnumerateArray()
+                .Select(item => Clean(item.GetString()))
+                .Where(item => item is not null)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            if (!allowed.Contains(value!.Trim()))
+            {
+                yield return NewIssue(row, "WARNING", "INVALID_LOOKUP_VALUE", $"Giá trị không thuộc danh mục: {header}.", header);
+            }
+        }
+    }
+
+    private static string? ReadString(JsonElement element, string propertyName)
+    {
+        return element.TryGetProperty(propertyName, out var property) && property.ValueKind != JsonValueKind.Null
+            ? property.GetString()
+            : null;
+    }
+
+    private static bool ReadBool(JsonElement element, string propertyName)
+    {
+        return element.TryGetProperty(propertyName, out var property) &&
+               property.ValueKind == JsonValueKind.True;
+    }
+
     private static string? Clean(string? value)
     {
         var clean = (value ?? string.Empty).Trim();
         return clean.Length == 0 ? null : clean;
     }
 
-    private static DataQualityIssue NewIssue(ImportRow row, string severity, string issueCode, string message)
+    private static DataQualityIssue NewIssue(
+        ImportRow row,
+        string severity,
+        string issueCode,
+        string message,
+        string fieldName = "citizen_id")
     {
         return new DataQualityIssue
         {
@@ -80,7 +147,7 @@ public sealed class StagedCccdQualityScanner(ReserveForceDbContext dbContext)
             ImportRowId = row.Id,
             Severity = severity,
             IssueCode = issueCode,
-            FieldName = "citizen_id",
+            FieldName = fieldName,
             Message = message
         };
     }

@@ -25,8 +25,10 @@ public sealed class ReserveForceDbContext(DbContextOptions<ReserveForceDbContext
             entity.Property(person => person.CitizenIdNormalized).HasColumnName("citizen_id_normalized");
             entity.Property(person => person.FullName).HasColumnName("full_name").IsRequired();
             entity.Property(person => person.FullNameNormalized).HasColumnName("full_name_normalized").IsRequired();
+            entity.Property(person => person.SourceRawJson).HasColumnName("source_raw_json");
             entity.Property(person => person.CreatedAt).HasColumnName("created_at").IsRequired();
             entity.Property(person => person.UpdatedAt).HasColumnName("updated_at").IsRequired();
+            entity.Property(person => person.DeletedAt).HasColumnName("deleted_at");
 
             entity.HasIndex(person => person.CitizenIdNormalized)
                 .IsUnique()

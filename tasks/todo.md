@@ -1,5 +1,411 @@
 # Todo
 
+## Flexible Excel Intake Plan
+
+- [x] Record this as the next normal-lane story if implementation starts.
+- [x] Add an `Nhập Excel khác mẫu` path for legacy workbooks that are not the official QNDB template.
+- [x] Let the user choose a source workbook and sheet; default to the first visible sheet because many legacy files keep the total list there.
+- [x] Detect the header row by scanning for likely labels such as `Họ và tên`, `Năm sinh`, `Cấp bậc`, `Chức vụ`, `Địa chỉ`, `Số điện thoại`, and `CCCD`.
+- [x] Show a small column-mapping screen where app suggestions can be accepted or corrected.
+- [x] Stage mapped rows into the existing import review flow before committing to `quan_nhan`.
+- [x] Skip section/group rows such as rank headings and only stage rows that look like person records.
+- [x] Warn on missing CCCD but allow commit after user confirmation; if CCCD is provided, it must still be valid 12-digit data.
+- [x] Detect soft duplicate risk with `Họ tên + năm sinh + địa chỉ hiện nay` after light address normalization; never auto-merge missing-CCCD rows.
+- [x] Let users edit important mapped fields in review: name, CCCD, birth year/date, current address, phone, rank, title, and former unit.
+- [x] Block rows with missing full name or unreadable data; commit warning rows only after the user confirms warnings were reviewed.
+- [x] Store missing-CCCD quality at the personnel level and add a `Thiếu CCCD` list filter.
+- [x] Preserve unmapped legacy columns in `source_raw_json` so old workbook data is not lost.
+- [x] Display preserved legacy columns under `Thông tin nguồn ngoài` without adding query/filter support for every legacy field in this phase.
+- [x] Export missing-CCCD personnel with an empty CCCD cell and warn before export when such rows exist.
+- [x] Reuse existing conflict, validation, audit, backup, and export behavior wherever possible.
+- [x] Build the Avalonia UI path first; add CLI only if needed for a small verification smoke.
+- [x] Verify with the real legacy sample workbook, focused tests, `dotnet test ReserveForce.sln`, and an Avalonia smoke; skip Windows packaging for this goal.
+
+## Flexible Excel Intake Notes
+
+- Sample workbook inspected: `/home/nguyenthanhhuy/Documents/Phuong/Nhiêu lộc- DS Cán bộ về hưu trên địa bàn.xlsx`.
+- Sheet 1 is `1.DANH SÁCH TỔNG`, with the actual header at row 4.
+- The sheet has 16 columns including `TT`, `Họ và tên`, `Năm sinh`, `Cấp bậc`, `Chức vụ`, `Đơn vị trước khi nghỉ hưu`, address fields, and `Số điện thoại`.
+- The sample has about 93 person rows mixed with section heading rows like `Cấp Tướng`, `Đại tá`, and `Thượng tá`.
+- The sample does not include CCCD, so the app should stage rows for review, warn clearly, and allow commit only after user confirmation.
+- PDF/OCR intake remains a later phase; first ship legacy Excel intake because it reduces manual typing without adding OCR uncertainty.
+
+## Flexible Excel Intake Review
+
+- Added `LegacyExcelIntakeService` to analyze legacy workbooks, detect header rows, suggest column mappings, read editable draft rows, stage legacy rows into existing import tables, and preserve original columns in `source_raw_json`.
+- Added soft duplicate detection for missing-CCCD rows using normalized `Họ tên + năm sinh + địa chỉ hiện nay`; pending soft duplicates block commit until resolved as create-new or skip.
+- Added `CREATE_NEW` conflict resolution for soft duplicate rows without changing existing CCCD conflict behavior.
+- Added Avalonia UI for `Nhập Excel khác mẫu`: sheet selection, mapping dropdowns, editable draft row grid, warning confirmation, and soft duplicate create-new/skip actions.
+- Added missing-CCCD personnel filter and export warning for rows whose CCCD cell will be exported blank.
+- Legacy source fields now appear in the selected-person detail under `Nguồn ngoài`.
+- Sample workbook smoke passed: `1.DANH SÁCH TỔNG`, header row 4, 93 rows, name column 2, address column 11, phone column 15.
+- Focused tests passed: 26 tests covering legacy intake and ViewModel behavior.
+- `dotnet test ReserveForce.sln` passed: 127 tests.
+- Avalonia launch smoke ran for 10 seconds with no stderr until timeout.
+- Security scan skipped because Harness has no present `security-scan` provider.
+
+## Manual Template Field Entry Plan
+
+- [x] Reuse official sheet-1 header metadata to build manual extra fields from the selected workbook.
+- [x] Save manual extra field values into `quan_nhan.source_raw_json` so export preserves them.
+- [x] Keep full name and CCCD as core fields and avoid duplicating them in the extra-field editor.
+- [x] Add focused ViewModel/service tests and run the app test suite.
+
+## Manual Template Field Entry Review
+
+- Added `Nạp cột` in the manual personnel editor to load visible sheet-1 template columns from the selected workbook.
+- Added editable `Thông tin bổ sung theo template` fields while keeping `Họ tên` and `CCCD` as core fields.
+- Manual create/update now stores extra values in `quan_nhan.source_raw_json`, which the existing exporter already writes back to the official template.
+- Core columns STT, CCCD, and full name are excluded from the extra-field editor to avoid duplicate input.
+- Focused ViewModel/service tests passed: 24 tests.
+- `dotnet test ReserveForce.sln` passed: 121 tests.
+- Avalonia launch smoke ran for 10 seconds with no stderr until timeout.
+
+## Reopen Existing Database UX Plan
+
+- [x] Persist the last selected database path without storing the passphrase.
+- [x] Change the database picker to open an existing `.db` file.
+- [x] Add focused ViewModel tests and verify the app test suite.
+
+## Reopen Existing Database UX Review
+
+- Avalonia now stores the most recent database path in local app data as plain path text only.
+- Passphrase is not persisted and remains empty after restart.
+- The database picker now opens an existing `.db` file instead of using a save-file picker.
+- Renamed the UI button from `Chọn nơi lưu` to `Mở DB`.
+- Focused `MainWindowViewModelTests` passed: 19 tests.
+- `dotnet test ReserveForce.sln` passed: 119 tests.
+
+## Clear Personnel Selection UX Plan
+
+- [x] Add a UI action to clear the selected personnel record.
+- [x] Reset edit/restore fields when selection is cleared.
+- [x] Add focused ViewModel coverage and verify the UI/CLI test slice.
+
+## Clear Personnel Selection UX Review
+
+- Added `Bỏ chọn` in the selected-person detail header.
+- `ClearSelectedPersonCommand` sets `SelectedPerson` back to null.
+- Clearing selection resets name, CCCD, and restore ID so the editor returns to create mode.
+- Focused `MainWindowViewModelTests` passed: 18 tests.
+- `dotnet test ReserveForce.sln` passed: 118 tests.
+
+## Manual Personnel Entry Check Plan
+
+- [x] Find existing CLI and UI manual personnel entry paths.
+- [x] Verify whether the paths create/update through shared validation and audit code.
+- [x] Report whether the app is missing the feature or just missing discoverability.
+
+## Manual Personnel Entry Check Review
+
+- Manual entry is implemented in Avalonia: `Họ tên`, `CCCD`, `Lưu hồ sơ`, `Ẩn hồ sơ`, and `Khôi phục` controls live under `Danh sách quân nhân`.
+- Manual entry is implemented in CLI through `person-create`, `person-update`, `person-delete`, and `person-restore`.
+- Both surfaces route through `PersonnelCrudService`, which validates required full name, 12-digit CCCD, soft delete/restore, and audit records.
+- Focused verification passed: `dotnet test ReserveForce.sln --filter "FullyQualifiedName~MainWindowViewModelTests|FullyQualifiedName~ShowcaseCliTests"` passed 34 tests.
+- Product gap found: the app headline still says “MVP nhập template...” and the manual form is low on the page, so the feature is easy to miss.
+
+## Startup Database Creation Fix Plan
+
+- [x] Stop Avalonia startup from opening/creating the default database before passphrase entry.
+- [x] Add regression coverage that refresh is disabled until passphrase is provided.
+- [x] Verify with focused tests and full test suite.
+
+## Startup Database Creation Fix Review
+
+- Removed startup `RefreshAsync()` call that opened `data/qndb-showcase.db` with an empty passphrase.
+- Added regression test that refresh stays disabled until a passphrase is provided.
+- Verified launching the app with no `data/qndb-showcase.db` does not recreate the default DB.
+- Focused `MainWindowViewModelTests` passed: 17 tests.
+- `dotnet test ReserveForce.sln` passed: 117 tests.
+- Avalonia launch smoke stayed running until timeout with no stderr.
+
+## Template Field Coverage Plan
+
+- [x] Inventory sheet/column fields from `QNDB_đợt_2_final.xlsx`.
+- [x] Compare template fields against persisted `QuanNhan`, staging, export, and UI surfaces.
+- [x] Implement the smallest useful fix for missing user-visible fields.
+- [x] Verify with focused tests plus `dotnet test ReserveForce.sln`.
+
+## Template Field Coverage Review
+
+- `QNDB_đợt_2_final.xlsx` has 11 sheets; sheet 1 has 94 columns.
+- Existing staging already stored sheet 1 cells in `import_row.raw_json`, but committed `quan_nhan` only kept CCCD and full name.
+- Added `quan_nhan.source_raw_json` with schema version 3 migration.
+- Import commit now copies the staged sheet 1 JSON into the personnel record.
+- Export now writes stored `sheet1_cells` back into the official template copy before overriding current STT, CCCD, and full name.
+- Avalonia selected-person detail now shows non-empty visible template fields read-only.
+- Focused tests passed: 29 tests.
+- `dotnet test ReserveForce.sln` passed: 116 tests.
+- CLI smoke with `QNDB_đợt_2_final.xlsx` passed review, commit, export, field-count checks, and LibreOffice openability.
+
+## Linux UI Database Usability Plan
+
+- [x] Add a one-click fresh database path for the Avalonia app.
+- [x] Keep the old `data/qndb-showcase.db` untouched.
+- [x] Verify with `dotnet test ReserveForce.sln` and Avalonia launch smoke.
+
+## Linux UI Database Usability Review
+
+- Confirmed `data/qndb-showcase.db` is a plain SQLite database with 428 `quan_nhan` rows and no `deleted_at` column.
+- Added `DB mới` to pick a fresh timestamped DB path without deleting the old database.
+- `dotnet test ReserveForce.sln` passed: 113 tests.
+- Avalonia launch smoke stayed running until timeout with no stderr.
+
+## Linux UI Scroll Fix Plan
+
+- [x] Make the Avalonia main window scroll vertically when content exceeds the viewport.
+- [x] Verify with `dotnet test ReserveForce.sln`.
+- [x] Verify the app launches without stderr.
+
+## Linux UI Scroll Fix Review
+
+- Wrapped the Avalonia main content in a vertical `ScrollViewer`.
+- Changed the main content row from star height to auto height so lower controls remain reachable by page scroll.
+- `dotnet test ReserveForce.sln` passed: 113 tests.
+- Avalonia launch smoke stayed running until timeout with no stderr.
+
+## Pilot Roadmap
+
+- [x] US-053 Encrypted local database foundation: passphrase-required database open/create path, encrypted backup compatibility, no passphrase persistence, and hardening proof.
+- [x] US-054 Minimal schema versioning: durable schema marker, migration runner, backup-before-migration, and old-db open test.
+- [x] US-055 Sheet 1 full-column mapping: store all official sheet-1 columns, preserve unmapped values, and validate required/type/lookup rules from the template.
+- [x] US-056 Import review gate: stage multiple imports, show row errors/warnings/conflicts before commit, and block silent skips.
+- [x] US-057 Conflict update action: support `KEEP_EXISTING`, `UPDATE_FROM_IMPORT`, and `SKIP_IMPORT_ROW` with sheet-1 diff and audit.
+- [x] US-058 Sheet 1 CRUD: create/read/update soft-delete/restore with template validation and audit.
+- [x] US-059 Pilot UI happy path: create/open encrypted DB, import, review, commit, find/edit personnel, backup, restore, and export.
+- [x] US-060 Restore hardening: restore app-created and external backup files through encrypted preflight and schema checks.
+- [x] US-061 Fake pilot workbook: deterministic fake data for training, validation, duplicates, conflicts, invalid lookups, and export smoke.
+- [x] US-062 Windows portable pilot package: app, CLI, fake workbook, manifest, smoke commands, and Vietnamese README.
+- [x] US-063 Pilot exit validation: end-to-end Windows-targeted smoke, security scan where equipped, hardening checklist, and final Harness trace.
+
+## Pilot Hardening Standard
+
+Every pilot story must finish with `dotnet test`, Harness story verify/trace, CLI or Avalonia smoke when the story touches a user surface, privacy checks for CCCD/passphrase output, and backup/preflight proof for risky writes.
+
+## US-063 Pilot Exit Validation Plan
+
+- [x] Record high-risk Harness intake and story for pilot exit validation.
+- [x] Add passphrase surface hardening for CLI/UI database open paths.
+- [x] Run encrypted end-to-end CLI smoke with fake workbook.
+- [x] Run package, export, privacy, openability, and test checks.
+- [x] Complete requirement audit and record residual gaps.
+- [x] Verify with Harness story verify and detailed trace.
+
+## US-063 Pilot Exit Validation Review
+
+- CLI and Avalonia now both expose passphrase surfaces; Avalonia database commands require a non-empty passphrase before execution.
+- `dotnet test ReserveForce.sln` passed: 113 tests.
+- `scripts/demo-package.sh` rebuilt the self-contained `win-x64` pilot package at `dist/qndb-pilot-win-x64`.
+- Package checks confirmed manifest passphrase placeholders, PE32+ x64 app/CLI executables, and no real `QNDB_*.xlsx` or `*final*.xlsx` workbook in the package.
+- Encrypted CLI E2E smoke passed using the packaged fake workbook: review, commit, masked people output, CRUD update/soft-delete/restore, manual backup, backup integrity `OK`, and export file creation.
+- Privacy grep found no entered passphrase and no raw known CCCD values in E2E output or packaged docs.
+- Avalonia launch smoke stayed running until timeout with no stderr.
+- Packaged fake workbook has 11 sheets, hidden lookup sheets, and passed LibreOffice headless openability.
+- `scripts/bin/harness-cli story verify US-063` passed with `scripts/demo-package.sh && dotnet test ReserveForce.sln`.
+- Harness `security-scan` capability has no present provider in this environment, so no security scan was claimed.
+- Residual platform gap: no Windows VM execution here; validation is Windows-targeted package inspection plus local source/package smoke.
+
+## US-062 Windows Portable Pilot Package Plan
+
+- [x] Record high-risk Harness intake and story for Windows portable pilot package.
+- [x] Publish app and CLI into a `win-x64` pilot folder.
+- [x] Include fake training workbook, manifest, and Vietnamese README.
+- [x] Make smoke commands use fake workbook and masked/aggregate outputs.
+- [x] Verify package build, package contents, privacy strings, and tests.
+- [x] Record Harness story verify and trace.
+
+## US-062 Windows Portable Pilot Package Review
+
+- `scripts/demo-package.sh` now builds `dist/qndb-pilot-win-x64` by default.
+- Package default is self-contained `win-x64`; `SELF_CONTAINED=false` remains available for smaller internal builds.
+- Package includes `ReserveForce.App.exe`, `ReserveForce.Cli.exe`, `README-pilot.txt`, `manifest.txt`, and `training/qndb-pilot-fake.xlsx`.
+- README and manifest use fake workbook smoke commands and state privacy expectations.
+- Package content smoke confirmed Windows PE x64 app/CLI, self-contained runtime files, fake workbook with 11 sheets and hidden lookup sheets, and no real `QNDB_*.xlsx` workbook.
+- Packaged fake workbook review-only smoke passed using the local CLI: 21 rows read, 9 warnings, 6 errors, aggregate-only output.
+- `dotnet test ReserveForce.sln` passed: 111 tests.
+
+## US-061 Fake Pilot Workbook Plan
+
+- [x] Record high-risk Harness intake and story for fake pilot workbook.
+- [x] Generate a fake workbook by copying the official template and clearing real data rows.
+- [x] Write deterministic fake rows for valid, missing CCCD, invalid CCCD, duplicate CCCD, invalid lookup, missing full name, and conflict/update smoke.
+- [x] Add CLI `fake-workbook --template <file.xlsx> --output <fake.xlsx>`.
+- [x] Verify generated workbook remains an official template and imports through review.
+- [x] Verify with `dotnet test ReserveForce.sln`, Harness story verify, CLI smoke, privacy check, and openability smoke.
+
+## US-061 Fake Pilot Workbook Review
+
+- Added deterministic fake workbook generation that copies the official template, clears business-sheet data rows, and writes 7 fake rows to sheets 1, 4, and 5.
+- Fake rows exercise valid import, missing CCCD warning, invalid CCCD error, duplicate CCCD error, invalid lookup warning, missing full name error, and conflict/update candidate.
+- Added CLI `fake-workbook --template <template.xlsx> --output <fake.xlsx>`; it refuses overwrite and does not open/create the app database.
+- Generated local artifact: `data/training/qndb-pilot-fake.xlsx` (ignored by git for sensitive/local data hygiene).
+- `dotnet test ReserveForce.sln` passed: 111 tests.
+- CLI review-only smoke on the fake workbook passed: 21 rows read, 9 warnings, 6 errors, 3 conflicts, no full CCCD/passphrase-like output.
+- LibreOffice headless openability smoke passed.
+- Workbook privacy check found 0 business data rows with values outside the fake rows.
+
+## US-060 Restore Hardening Plan
+
+- [x] Record high-risk Harness intake and story for restore hardening.
+- [x] Add schema marker validation to restore preflight.
+- [x] Register external backup files only after encrypted preflight passes.
+- [x] Add CLI `restore --backup-file <path> --confirm`.
+- [x] Verify before-restore backup and restore audit still happen.
+- [x] Verify with `dotnet test ReserveForce.sln`, Harness story verify, and CLI external restore smoke.
+- [ ] Complete Codex Security diff scan after the setup workspace is started.
+
+## US-060 Restore Hardening Review
+
+- Restore preflight now rejects missing backup files, invalid SQLite/SQLCipher files, missing schema marker, and unsupported future schema versions.
+- External backup files are registered as `EXTERNAL` only after preflight passes, then restored through the existing `BackupRestoreService`.
+- Restore now preserves both the source backup metadata and the `BEFORE_RESTORE` metadata after SQLite replacement.
+- CLI supports `restore --backup-file <file> --confirm` while still accepting `--backup-id`; exactly one restore source is required.
+- `dotnet test ReserveForce.sln` passed: 107 tests.
+- CLI external restore smoke passed and output did not expose full CCCD or passphrase-like text.
+- Codex Security scan remains pending because no `security-scan` capability is present in Harness / setup still requires Start scan.
+
+## US-059 Pilot UI Happy Path Plan
+
+- [x] Record high-risk Harness intake and story for pilot UI happy path.
+- [x] Add Avalonia review-only import command.
+- [x] Add Avalonia commit latest pending reviewed batch command.
+- [x] Add Avalonia core personnel create/update/soft-delete/restore controls.
+- [x] Keep list/search masked and hide soft-deleted personnel.
+- [x] Add ViewModel tests for review/commit and CRUD commands.
+- [x] Verify with `dotnet test ReserveForce.sln`, Harness story verify, and Avalonia launch smoke.
+- [ ] Complete Codex Security diff scan after the setup workspace is started.
+
+## US-059 Pilot UI Happy Path Review
+
+- Existing single-window Avalonia surface now exposes review import, commit reviewed batch, personnel save/delete/restore, backup, restore, search, and export.
+- Review-only import leaves a pending batch and no personnel writes; commit latest reviewed batch creates backup and commits.
+- Personnel editor creates new records when none is selected and updates selected records; soft delete hides records from list, restore by ID shows them again.
+- `dotnet test ReserveForce.sln` passed: 102 tests.
+- Avalonia launch smoke stayed running until timeout with no stderr.
+- Codex Security scan remains pending because the setup workspace requires Start scan.
+
+## US-058 Sheet 1 CRUD Soft Delete Restore Plan
+
+- [x] Record high-risk Harness intake and story for sheet 1 CRUD.
+- [x] Add `deleted_at` soft-delete marker and schema version 2 migration.
+- [x] Add core personnel create/update/soft-delete/restore service.
+- [x] Write audit records for create, update, soft delete, and restore.
+- [x] Hide soft-deleted personnel from list and export.
+- [x] Add CLI `person-create`, `person-update`, `person-delete`, and `person-restore`.
+- [x] Verify with `dotnet test ReserveForce.sln`, Harness story verify, and CLI CRUD smoke.
+- [ ] Complete Codex Security diff scan after the setup workspace is started.
+
+## US-058 Sheet 1 CRUD Soft Delete Restore Review
+
+- Added `QuanNhan.DeletedAt`; null means active, non-null means soft deleted.
+- `DatabaseSchemaMigrator` current version is now 2 and adds `deleted_at` for version 1 databases after a `BEFORE_MIGRATION` backup.
+- `PersonnelCrudService` validates full name and 12-digit CCCD, updates core sheet 1 fields, soft deletes, and restores.
+- List/export paths exclude soft-deleted personnel.
+- CLI CRUD smoke passed: create, update, delete hides from `people`, restore shows masked CCCD again, and audit records all four actions.
+- `dotnet test ReserveForce.sln` passed: 100 tests.
+- Codex Security scan remains pending because the setup workspace requires Start scan.
+
+## US-057 Conflict Update Action Plan
+
+- [x] Record high-risk Harness intake and story for conflict update action.
+- [x] Allow `UPDATE_FROM_IMPORT` in the conflict resolver.
+- [x] Update existing personnel full name from the staged sheet 1 row during commit.
+- [x] Mark updated import rows as `UPDATED` and count them as successful rows.
+- [x] Write `PERSON_UPDATED` audit with changed fields JSON.
+- [x] Add CLI `resolve-conflict --conflict-id <id> --action <action>`.
+- [x] Verify with `dotnet test ReserveForce.sln`, Harness story verify, and CLI resolve/commit smoke.
+- [ ] Complete Codex Security diff scan after the setup workspace is started.
+
+## US-057 Conflict Update Action Review
+
+- `KEEP_EXISTING` and `SKIP_IMPORT_ROW` still skip the incoming row.
+- `UPDATE_FROM_IMPORT` updates the existing `QuanNhan` full name from staged sheet 1 data, preserves CCCD identity, and does not create a duplicate.
+- Updated rows use commit outcome `UPDATED` and count toward `SuccessRows`.
+- `PERSON_UPDATED` audit records old/new full name in `ChangedFieldsJson`.
+- CLI smoke passed: resolve conflict as `UPDATE_FROM_IMPORT`, commit confirmed, row `UPDATED`, `success_rows = 1`, audit `PERSON_UPDATED`.
+- `dotnet test ReserveForce.sln` passed: 94 tests.
+- Codex Security scan remains pending because the setup workspace requires Start scan.
+
+## US-056 Import Review Gate Plan
+
+- [x] Record high-risk Harness intake and story for import review gate.
+- [x] Split official template pipeline into review-only staging and reviewed commit.
+- [x] Add CLI `import --review-only` to stage, scan, detect conflicts, summarize, and stop before personnel writes.
+- [x] Add CLI `commit --batch-id <id> --confirm` to require explicit confirmation before backup and commit.
+- [x] Add focused pipeline and CLI tests proving review-only does not write personnel.
+- [x] Verify with `dotnet test ReserveForce.sln`, Harness story verify, and CLI review/commit smoke.
+- [ ] Complete Codex Security diff scan after the setup workspace is started.
+
+## US-056 Import Review Gate Review
+
+- `OfficialTemplateImportPipeline` now exposes `StageForReviewAsync` and `CommitReviewedAsync`.
+- Review-only import leaves the batch `PENDING`, refreshes counts, and creates no personnel or backup.
+- Confirmed commit creates `BEFORE_IMPORT` backup, commits eligible sheet 1 rows, refreshes counts, and writes import audit.
+- CLI review/commit smoke passed: review read 897 rows with 585 warnings and 14 errors; confirmed commit created 285 personnel and one `BEFORE_IMPORT` backup.
+- `dotnet test ReserveForce.sln` passed: 92 tests.
+- Codex Security scan remains pending because the setup workspace requires Start scan.
+
+## US-055 Sheet 1 Full-Column Mapping Plan
+
+- [x] Record high-risk Harness intake and story for sheet 1 full-column mapping.
+- [x] Extend sheet 1 staging raw JSON with all inspected columns.
+- [x] Preserve existing top-level `full_name_raw` and `citizen_id_raw` fields.
+- [x] Include header, hidden, required, validation formula, validation values, and cell value metadata.
+- [x] Surface template required and lookup issues as warnings until the review gate exists.
+- [x] Add focused official workbook and scanner tests.
+- [x] Verify with `dotnet test ReserveForce.sln`, Harness story verify, and CLI import smoke.
+
+## US-055 Sheet 1 Full-Column Mapping Review
+
+- Sheet 1 staged rows now include `sheet1_cells` for every inspected template column while keeping backward-compatible raw fields.
+- Hidden columns and required column metadata are preserved in staging.
+- Required and lookup mismatches create warning issues, avoiding a regression where the current auto-commit path would skip all official rows before US-056 adds the review gate.
+- `dotnet test ReserveForce.sln` passed: 89 tests.
+- CLI import smoke passed: 897 rows read, 285 created, 14 skipped, 585 warnings, 14 errors, no raw CCCD printed.
+- Codex Security scan remains pending because the setup workspace requires Start scan.
+
+## US-054 Minimal Schema Versioning Plan
+
+- [x] Record high-risk Harness intake and story for schema versioning.
+- [x] Add minimal schema metadata table and current version marker.
+- [x] Add migration runner that creates/updates schema version.
+- [x] Create `BEFORE_MIGRATION` backup before upgrading an older file-backed database.
+- [x] Wire CLI and Avalonia database-open paths through the migration runner.
+- [x] Add focused tests for new database versioning and old database backup-before-upgrade.
+- [x] Verify with `dotnet test ReserveForce.sln`, Harness story verify, and CLI status/schema smoke.
+- [ ] Complete Codex Security diff scan after the setup workspace is started.
+
+## US-054 Minimal Schema Versioning Review
+
+- Added `DatabaseSchemaMigrator` with `schema_metadata` and `schema_version = 1`.
+- Existing CLI and Avalonia database readiness now routes through the migrator instead of direct `EnsureCreatedAsync`.
+- Older databases create a `BEFORE_MIGRATION` backup and existing `BACKUP_CREATED` audit before the version marker is upgraded.
+- Tests prove new DB versioning and old DB backup-before-upgrade behavior.
+- `dotnet test ReserveForce.sln` passed: 86 tests.
+- CLI status/schema smoke created `schema_version|1` in a temp database.
+- Codex Security scan remains pending because the setup workspace requires Start scan.
+
+## US-053 Encrypted Local Database Foundation Plan
+
+- [x] Record high-risk Harness intake and story for encrypted local database foundation.
+- [x] Replace the default SQLite bundle with SQLCipher-backed SQLite.
+- [x] Add shared SQLite DbContext/connection helper with optional passphrase.
+- [x] Make encrypted backups inherit the current connection passphrase by default.
+- [x] Add integration tests proving encrypted DB and backup require the passphrase.
+- [x] Verify with `dotnet test ReserveForce.sln`, Harness story verify, and CLI status smoke.
+- [ ] Complete Codex Security diff scan after the setup workspace is started.
+
+## US-053 Encrypted Local Database Foundation Review
+
+- Added `ReserveForceDbContextOptions` as the single SQLite options/connection helper.
+- Switched the data layer to `Microsoft.EntityFrameworkCore.Sqlite.Core` plus `SQLitePCLRaw.bundle_e_sqlcipher`.
+- Encrypted backups now use the source connection passphrase unless an explicit backup passphrase is supplied.
+- Tests prove encrypted databases and backups open with the correct passphrase and reject missing or wrong passphrases.
+- `dotnet test ReserveForce.sln` passed: 84 tests.
+- `scripts/bin/harness-cli story verify US-053` passed.
+- CLI status smoke passed against a temp database.
+- Codex Security diff-scan setup was opened, but timed out waiting for Start scan; rerun before treating US-053 hardening as fully closed.
+
 ## US-052 CLI People Count Header Plan
 
 - [x] Record Harness intake and story for CLI people count header.

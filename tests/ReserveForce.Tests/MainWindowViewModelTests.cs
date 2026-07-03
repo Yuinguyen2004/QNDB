@@ -1,3 +1,6 @@
+using System.Text.Json;
+using ClosedXML.Excel;
+using Microsoft.EntityFrameworkCore;
 using ReserveForce.App.ViewModels;
 using ReserveForce.Data;
 using ReserveForce.Import;
@@ -6,10 +9,50 @@ namespace ReserveForce.Tests;
 
 public sealed class MainWindowViewModelTests
 {
+    private static readonly string WorkbookPath = OfficialWorkbookFixture.GetPath();
+    private const string TestPassphrase = "ui-test-passphrase";
+
+    [Fact]
+    public void RefreshIsDisabledUntilPassphraseIsProvided()
+    {
+        var viewModel = new MainWindowViewModel
+        {
+            DatabasePath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.db")
+        };
+
+        Assert.False(viewModel.RefreshCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public void DatabasePathIsRememberedAcrossViewModelInstances()
+    {
+        var settingsPath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}", "recent-database.txt");
+        var databasePath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.db");
+
+        try
+        {
+            new MainWindowViewModel(settingsPath)
+            {
+                DatabasePath = databasePath,
+                DatabasePassphrase = "not-saved"
+            };
+
+            var reloaded = new MainWindowViewModel(settingsPath);
+
+            Assert.Equal(databasePath, reloaded.DatabasePath);
+            Assert.Equal(string.Empty, reloaded.DatabasePassphrase);
+            Assert.Equal(databasePath, File.ReadAllText(settingsPath));
+        }
+        finally
+        {
+            Directory.Delete(Path.GetDirectoryName(settingsPath)!, recursive: true);
+        }
+    }
+
     [Fact]
     public async Task RefreshReadsAggregateStatusWithoutPersonnelDetails()
     {
-        await using var database = await SqliteTestDatabase.CreateAsync();
+        await using var database = await SqliteTestDatabase.CreateAsync(TestPassphrase);
         database.Context.QuanNhan.Add(new QuanNhan
         {
             FullName = "TEST PERSON",
@@ -37,10 +80,7 @@ public sealed class MainWindowViewModelTests
         });
         await database.Context.SaveChangesAsync();
 
-        var viewModel = new MainWindowViewModel
-        {
-            DatabasePath = database.Path
-        };
+        var viewModel = ViewModelFor(database);
 
         await viewModel.RefreshAsync();
 
@@ -60,9 +100,34 @@ public sealed class MainWindowViewModelTests
     }
 
     [Fact]
+    public async Task DatabaseCommandsUsePassphraseWhenProvided()
+    {
+        var databasePath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.db");
+        const string passphrase = "ui-passphrase";
+        var viewModel = new MainWindowViewModel
+        {
+            DatabasePath = databasePath
+        };
+
+        try
+        {
+            viewModel.DatabasePassphrase = passphrase;
+            await viewModel.RefreshAsync();
+
+            Assert.Equal("Đã cập nhật tổng quan.", viewModel.StatusMessage);
+            await AssertCannotOpenAsync(databasePath, null);
+            await AssertCannotOpenAsync(databasePath, "wrong-passphrase");
+        }
+        finally
+        {
+            DeleteSqliteFiles(databasePath);
+        }
+    }
+
+    [Fact]
     public async Task RefreshShowsFirstFiftyPeopleWithMaskedCitizenId()
     {
-        await using var database = await SqliteTestDatabase.CreateAsync();
+        await using var database = await SqliteTestDatabase.CreateAsync(TestPassphrase);
         for (var i = 0; i < 51; i++)
         {
             database.Context.QuanNhan.Add(new QuanNhan
@@ -74,10 +139,7 @@ public sealed class MainWindowViewModelTests
             });
         }
         await database.Context.SaveChangesAsync();
-        var viewModel = new MainWindowViewModel
-        {
-            DatabasePath = database.Path
-        };
+        var viewModel = ViewModelFor(database);
 
         await viewModel.RefreshAsync();
 
@@ -91,7 +153,7 @@ public sealed class MainWindowViewModelTests
     [Fact]
     public async Task SelectedPersonExposesReadOnlyMaskedDetail()
     {
-        await using var database = await SqliteTestDatabase.CreateAsync();
+        await using var database = await SqliteTestDatabase.CreateAsync(TestPassphrase);
         database.Context.QuanNhan.Add(new QuanNhan
         {
             FullName = "SELECTED PERSON",
@@ -100,10 +162,7 @@ public sealed class MainWindowViewModelTests
             CreatedAt = new DateTimeOffset(2026, 2, 3, 0, 0, 0, TimeSpan.Zero)
         });
         await database.Context.SaveChangesAsync();
-        var viewModel = new MainWindowViewModel
-        {
-            DatabasePath = database.Path
-        };
+        var viewModel = ViewModelFor(database);
 
         await viewModel.RefreshAsync();
         viewModel.SelectedPerson = viewModel.People.Single();
@@ -114,16 +173,46 @@ public sealed class MainWindowViewModelTests
     }
 
     [Fact]
+    public async Task SelectedPersonExposesStoredTemplateFields()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync(TestPassphrase);
+        database.Context.QuanNhan.Add(new QuanNhan
+        {
+            FullName = "SELECTED PERSON",
+            FullNameNormalized = "SELECTED PERSON",
+            CitizenIdNormalized = "123456789999",
+            SourceRawJson = """
+                            {
+                                "sheet1_cells": [
+                                    {"row6": "Hạng dự bị *", "row7": null, "is_hidden": false, "value": "Hạng một"},
+                                    {"row6": "Mã hạng dự bị", "row7": null, "is_hidden": true, "value": "01"},
+                                    {"row6": "Quê quán", "row7": "Tỉnh thành", "is_hidden": false, "value": "Hà Nội"}
+                                ]
+                            }
+                            """
+        });
+        await database.Context.SaveChangesAsync();
+        var viewModel = ViewModelFor(database);
+
+        await viewModel.RefreshAsync();
+        viewModel.SelectedPerson = viewModel.People.Single();
+
+        Assert.Contains(viewModel.SelectedPerson.TemplateFields,
+            field => field.Name == "Hạng dự bị *" && field.Value == "Hạng một");
+        Assert.Contains(viewModel.SelectedPerson.TemplateFields,
+            field => field.Name == "Quê quán / Tỉnh thành" && field.Value == "Hà Nội");
+        Assert.DoesNotContain(viewModel.SelectedPerson.TemplateFields,
+            field => field.Name == "Mã hạng dự bị");
+    }
+
+    [Fact]
     public async Task PersonnelSearchFiltersByNameOrLastFourCitizenId()
     {
-        await using var database = await SqliteTestDatabase.CreateAsync();
+        await using var database = await SqliteTestDatabase.CreateAsync(TestPassphrase);
         database.Context.QuanNhan.Add(Person("ALPHA PERSON", "123456780001"));
         database.Context.QuanNhan.Add(Person("BRAVO PERSON", "123456789999"));
         await database.Context.SaveChangesAsync();
-        var viewModel = new MainWindowViewModel
-        {
-            DatabasePath = database.Path
-        };
+        var viewModel = ViewModelFor(database);
 
         await viewModel.RefreshAsync();
         viewModel.PersonnelSearch = "alpha";
@@ -141,14 +230,11 @@ public sealed class MainWindowViewModelTests
     [Fact]
     public async Task PersonnelSearchClearsSelectedPersonWhenHidden()
     {
-        await using var database = await SqliteTestDatabase.CreateAsync();
+        await using var database = await SqliteTestDatabase.CreateAsync(TestPassphrase);
         database.Context.QuanNhan.Add(Person("ALPHA PERSON", "123456780001"));
         database.Context.QuanNhan.Add(Person("BRAVO PERSON", "123456789999"));
         await database.Context.SaveChangesAsync();
-        var viewModel = new MainWindowViewModel
-        {
-            DatabasePath = database.Path
-        };
+        var viewModel = ViewModelFor(database);
 
         await viewModel.RefreshAsync();
         viewModel.SelectedPerson = viewModel.People.Single(person => person.FullName == "BRAVO PERSON");
@@ -161,11 +247,8 @@ public sealed class MainWindowViewModelTests
     [Fact]
     public async Task RefreshShowsPeopleEmptyStateWhenNoRowsExist()
     {
-        await using var database = await SqliteTestDatabase.CreateAsync();
-        var viewModel = new MainWindowViewModel
-        {
-            DatabasePath = database.Path
-        };
+        await using var database = await SqliteTestDatabase.CreateAsync(TestPassphrase);
+        var viewModel = ViewModelFor(database);
 
         await viewModel.RefreshAsync();
 
@@ -177,13 +260,10 @@ public sealed class MainWindowViewModelTests
     [Fact]
     public async Task PersonnelSearchShowsEmptyStateWhenNoRowsMatch()
     {
-        await using var database = await SqliteTestDatabase.CreateAsync();
+        await using var database = await SqliteTestDatabase.CreateAsync(TestPassphrase);
         database.Context.QuanNhan.Add(Person("ALPHA PERSON", "123456780001"));
         await database.Context.SaveChangesAsync();
-        var viewModel = new MainWindowViewModel
-        {
-            DatabasePath = database.Path
-        };
+        var viewModel = ViewModelFor(database);
 
         await viewModel.RefreshAsync();
         viewModel.PersonnelSearch = "missing";
@@ -196,7 +276,7 @@ public sealed class MainWindowViewModelTests
     [Fact]
     public async Task RefreshShowsAggregateIssueSummary()
     {
-        await using var database = await SqliteTestDatabase.CreateAsync();
+        await using var database = await SqliteTestDatabase.CreateAsync(TestPassphrase);
         var batch = new ImportBatch
         {
             SourceType = "OFFICIAL_TEMPLATE",
@@ -219,10 +299,7 @@ public sealed class MainWindowViewModelTests
         });
         await database.Context.SaveChangesAsync();
 
-        var viewModel = new MainWindowViewModel
-        {
-            DatabasePath = database.Path
-        };
+        var viewModel = ViewModelFor(database);
 
         await viewModel.RefreshAsync();
 
@@ -233,7 +310,7 @@ public sealed class MainWindowViewModelTests
     [Fact]
     public async Task RefreshShowsLatestRestoreAuditSummary()
     {
-        await using var database = await SqliteTestDatabase.CreateAsync();
+        await using var database = await SqliteTestDatabase.CreateAsync(TestPassphrase);
         database.Context.AuditLogs.Add(new AuditLog
         {
             Action = "RESTORE_COMPLETED",
@@ -252,10 +329,7 @@ public sealed class MainWindowViewModelTests
         });
         await database.Context.SaveChangesAsync();
 
-        var viewModel = new MainWindowViewModel
-        {
-            DatabasePath = database.Path
-        };
+        var viewModel = ViewModelFor(database);
 
         await viewModel.RefreshAsync();
 
@@ -266,11 +340,8 @@ public sealed class MainWindowViewModelTests
     [Fact]
     public async Task CreateManualBackupCreatesRefreshesAndShowsValidIntegrity()
     {
-        await using var database = await SqliteTestDatabase.CreateAsync();
-        var viewModel = new MainWindowViewModel
-        {
-            DatabasePath = database.Path
-        };
+        await using var database = await SqliteTestDatabase.CreateAsync(TestPassphrase);
+        var viewModel = ViewModelFor(database);
 
         await viewModel.CreateManualBackupAsync();
 
@@ -284,7 +355,7 @@ public sealed class MainWindowViewModelTests
     [Fact]
     public async Task RestoreRequiresValidPreflightAndExplicitConfirmation()
     {
-        await using var database = await SqliteTestDatabase.CreateAsync();
+        await using var database = await SqliteTestDatabase.CreateAsync(TestPassphrase);
         var backup = new ImportBackup
         {
             BackupFileName = "broken.rfbackup",
@@ -294,10 +365,7 @@ public sealed class MainWindowViewModelTests
         };
         database.Context.ImportBackups.Add(backup);
         await database.Context.SaveChangesAsync();
-        var viewModel = new MainWindowViewModel
-        {
-            DatabasePath = database.Path
-        };
+        var viewModel = ViewModelFor(database);
 
         await viewModel.RefreshAsync();
         viewModel.SelectedBackup = viewModel.Backups.Single();
@@ -312,7 +380,7 @@ public sealed class MainWindowViewModelTests
     [Fact]
     public async Task ConfirmedRestoreRestoresSelectedBackup()
     {
-        await using var database = await SqliteTestDatabase.CreateAsync();
+        await using var database = await SqliteTestDatabase.CreateAsync(TestPassphrase);
         database.Context.QuanNhan.Add(Person("ORIGINAL"));
         await database.Context.SaveChangesAsync();
         var backup = await new ManualBackupService(database.Context, Path.Combine(Path.GetDirectoryName(database.Path)!, "backups"))
@@ -322,10 +390,7 @@ public sealed class MainWindowViewModelTests
         database.Context.QuanNhan.Add(Person("CHANGED"));
         await database.Context.SaveChangesAsync();
 
-        var viewModel = new MainWindowViewModel
-        {
-            DatabasePath = database.Path
-        };
+        var viewModel = ViewModelFor(database);
         await viewModel.RefreshAsync();
         viewModel.SelectedBackup = viewModel.Backups.Single(item => item.Id == backup.Id);
         await WaitForPreflightAsync(viewModel);
@@ -340,6 +405,163 @@ public sealed class MainWindowViewModelTests
         database.Context.ChangeTracker.Clear();
         Assert.Equal("Đã phục hồi database từ backup.", viewModel.StatusMessage);
         Assert.Equal("ORIGINAL", database.Context.QuanNhan.Single().FullName);
+    }
+
+    [OfficialWorkbookFact]
+    public async Task ReviewImportThenCommitLatestBatchRunsHappyPath()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync(TestPassphrase);
+        var viewModel = ViewModelFor(database);
+        viewModel.WorkbookPath = WorkbookPath;
+
+        await viewModel.ReviewImportAsync();
+        database.Context.ChangeTracker.Clear();
+
+        Assert.Equal("Đã rà soát template. Chưa commit dữ liệu.", viewModel.StatusMessage);
+        Assert.Equal(0, await database.Context.QuanNhan.CountAsync());
+        Assert.Equal("PENDING", (await database.Context.ImportBatches.SingleAsync()).Status);
+
+        await viewModel.CommitLatestReviewedBatchAsync();
+        database.Context.ChangeTracker.Clear();
+
+        Assert.Equal("Đã commit lô import đã rà soát.", viewModel.StatusMessage);
+        Assert.Equal("IMPORTED", (await database.Context.ImportBatches.SingleAsync()).Status);
+        Assert.Equal(285, await database.Context.QuanNhan.CountAsync());
+        Assert.Contains(viewModel.Backups, backup => backup.Type == "BEFORE_IMPORT");
+    }
+
+    [Fact]
+    public async Task SaveDeleteAndRestorePersonCommandsRunCrudPath()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync(TestPassphrase);
+        var viewModel = ViewModelFor(database);
+        viewModel.PersonName = "ALPHA PERSON";
+        viewModel.PersonCitizenId = "123456780001";
+
+        await viewModel.SavePersonAsync();
+        database.Context.ChangeTracker.Clear();
+        var personId = (await database.Context.QuanNhan.SingleAsync()).Id;
+
+        await viewModel.RefreshAsync();
+        viewModel.SelectedPerson = viewModel.People.Single();
+        viewModel.PersonName = "BRAVO PERSON";
+        await viewModel.SavePersonAsync();
+        viewModel.SelectedPerson = viewModel.People.Single();
+        await viewModel.DeleteSelectedPersonAsync();
+        database.Context.ChangeTracker.Clear();
+
+        Assert.NotNull((await database.Context.QuanNhan.SingleAsync()).DeletedAt);
+        Assert.True(viewModel.HasNoPeople);
+
+        viewModel.RestorePersonId = personId;
+        await viewModel.RestorePersonByIdAsync();
+        database.Context.ChangeTracker.Clear();
+
+        Assert.Null((await database.Context.QuanNhan.SingleAsync()).DeletedAt);
+        Assert.Equal("BRAVO PERSON", (await database.Context.QuanNhan.SingleAsync()).FullName);
+        Assert.Contains(viewModel.People, person => person.FullName == "BRAVO PERSON");
+    }
+
+    [OfficialWorkbookFact]
+    public async Task ManualPersonCanStoreTemplateExtraFields()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync(TestPassphrase);
+        var viewModel = ViewModelFor(database);
+        viewModel.WorkbookPath = WorkbookPath;
+
+        await viewModel.LoadManualTemplateFieldsAsync();
+        var jobField = viewModel.ManualTemplateFields.Single(field => field.Name == "Nghề nghiệp hiện nay");
+        jobField.Value = "LDPT";
+        viewModel.PersonName = "ALPHA PERSON";
+        viewModel.PersonCitizenId = "123456780001";
+
+        await viewModel.SavePersonAsync();
+        database.Context.ChangeTracker.Clear();
+
+        var person = await database.Context.QuanNhan.SingleAsync();
+        using var document = JsonDocument.Parse(person.SourceRawJson!);
+        var savedJob = document.RootElement.GetProperty("sheet1_cells")
+            .EnumerateArray()
+            .Single(cell => cell.GetProperty("header").GetString() == "Nghề nghiệp hiện nay");
+        Assert.Equal("LDPT", savedJob.GetProperty("value").GetString());
+        Assert.DoesNotContain(document.RootElement.GetProperty("sheet1_cells").EnumerateArray(),
+            cell => cell.GetProperty("column_number").GetInt32() is 1 or 2 or 6);
+    }
+
+    [Fact]
+    public async Task ClearSelectedPersonReturnsEditorToCreateMode()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync(TestPassphrase);
+        var viewModel = ViewModelFor(database);
+        viewModel.PersonName = "ALPHA PERSON";
+        viewModel.PersonCitizenId = "123456780001";
+
+        await viewModel.SavePersonAsync();
+        viewModel.SelectedPerson = viewModel.People.Single();
+
+        viewModel.ClearSelectedPerson();
+
+        Assert.Null(viewModel.SelectedPerson);
+        Assert.Equal(string.Empty, viewModel.PersonName);
+        Assert.Equal(string.Empty, viewModel.PersonCitizenId);
+        Assert.Equal(string.Empty, viewModel.RestorePersonId);
+    }
+
+    [Fact]
+    public async Task LegacyExcelReviewRequiresWarningConfirmationBeforeCommit()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync(TestPassphrase);
+        var viewModel = ViewModelFor(database);
+        viewModel.WorkbookPath = CreateLegacyWorkbook();
+
+        await viewModel.AnalyzeLegacyExcelAsync();
+        await viewModel.LoadLegacyRowsAsync();
+        viewModel.LegacyRows.Single().CitizenId = string.Empty;
+        await viewModel.StageLegacyExcelAsync();
+        await viewModel.CommitLatestReviewedBatchAsync();
+
+        Assert.Contains("Đánh dấu đã xem cảnh báo", viewModel.StatusMessage);
+        Assert.Equal(0, await database.Context.QuanNhan.CountAsync());
+
+        viewModel.ImportWarningsReviewed = true;
+        await viewModel.CommitLatestReviewedBatchAsync();
+        database.Context.ChangeTracker.Clear();
+
+        Assert.Equal("Đã commit lô import đã rà soát.", viewModel.StatusMessage);
+        Assert.Single(await database.Context.QuanNhan.ToListAsync());
+    }
+
+    [Fact]
+    public async Task MissingCitizenIdFilterShowsOnlyIncompletePeople()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync(TestPassphrase);
+        database.Context.QuanNhan.Add(Person("MISSING CCCD"));
+        database.Context.QuanNhan.Add(Person("HAS CCCD", "123456780001"));
+        await database.Context.SaveChangesAsync();
+        var viewModel = ViewModelFor(database);
+
+        await viewModel.RefreshAsync();
+        viewModel.ShowMissingCitizenIdOnly = true;
+        await WaitForPeopleAsync(viewModel, "MISSING CCCD");
+
+        Assert.Single(viewModel.People);
+        Assert.Equal("MISSING CCCD", viewModel.People.Single().FullName);
+    }
+
+    [OfficialWorkbookFact]
+    public async Task ExportWarnsWhenPeopleMissingCitizenId()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync(TestPassphrase);
+        database.Context.QuanNhan.Add(Person("MISSING CCCD"));
+        await database.Context.SaveChangesAsync();
+        var viewModel = ViewModelFor(database);
+        viewModel.WorkbookPath = WorkbookPath;
+        viewModel.ExportPath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.xlsx");
+
+        await viewModel.ExportAsync();
+
+        Assert.Contains("thiếu CCCD", viewModel.StatusMessage);
+        File.Delete(viewModel.ExportPath);
     }
 
     private static async Task WaitForPreflightAsync(MainWindowViewModel viewModel)
@@ -383,5 +605,49 @@ public sealed class MainWindowViewModelTests
             FullNameNormalized = fullName,
             CitizenIdNormalized = citizenId
         };
+    }
+
+    private static MainWindowViewModel ViewModelFor(SqliteTestDatabase database)
+    {
+        return new MainWindowViewModel
+        {
+            DatabasePath = database.Path,
+            DatabasePassphrase = TestPassphrase
+        };
+    }
+
+    private static async Task AssertCannotOpenAsync(string path, string? passphrase)
+    {
+        await using var context = new ReserveForceDbContext(
+            ReserveForceDbContextOptions.CreateSqlite(path, passphrase));
+        await Assert.ThrowsAnyAsync<Exception>(() => context.QuanNhan.CountAsync());
+    }
+
+    private static void DeleteSqliteFiles(string path)
+    {
+        File.Delete(path);
+        File.Delete($"{path}-wal");
+        File.Delete($"{path}-shm");
+    }
+
+    private static string CreateLegacyWorkbook()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.xlsx");
+        using var workbook = new XLWorkbook();
+        var sheet = workbook.Worksheets.Add("1.DANH SÁCH TỔNG");
+        sheet.Cell(1, 1).Value = "PHỤ LỤC";
+        sheet.Cell(4, 1).Value = "TT";
+        sheet.Cell(4, 2).Value = "Họ và tên";
+        sheet.Cell(4, 3).Value = "Năm sinh";
+        sheet.Cell(4, 11).Value = "Địa chỉ sau sát nhập";
+        sheet.Cell(4, 15).Value = "Số điện thoại";
+        sheet.Cell(5, 1).Value = "1. Đại tá:";
+        sheet.Cell(6, 1).Value = 1;
+        sheet.Cell(6, 2).Value = "Nguyen Van A";
+        sheet.Cell(6, 3).Value = "1950";
+        sheet.Cell(6, 11).Value = "1 Test";
+        sheet.Cell(6, 15).Value = "0900000000";
+        workbook.SaveAs(path);
+        return path;
     }
 }

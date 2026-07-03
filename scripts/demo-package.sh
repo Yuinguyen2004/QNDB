@@ -2,74 +2,102 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-OUT_DIR="$ROOT_DIR/dist/qndb-showcase"
+RUNTIME="${RUNTIME:-win-x64}"
+SELF_CONTAINED="${SELF_CONTAINED:-true}"
+OUT_DIR="$ROOT_DIR/dist/qndb-pilot-$RUNTIME"
 BUILD_TIME="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
+FAKE_WORKBOOK="$ROOT_DIR/data/training/qndb-pilot-fake.xlsx"
+OFFICIAL_TEMPLATE="$ROOT_DIR/QNDB_đợt_2_final.xlsx"
 
 rm -rf "$OUT_DIR"
 dotnet publish "$ROOT_DIR/src/ReserveForce.App/ReserveForce.App.csproj" \
   -c Release \
+  -r "$RUNTIME" \
+  --self-contained "$SELF_CONTAINED" \
   -o "$OUT_DIR" \
   --nologo
 dotnet publish "$ROOT_DIR/src/ReserveForce.Cli/ReserveForce.Cli.csproj" \
   -c Release \
+  -r "$RUNTIME" \
+  --self-contained "$SELF_CONTAINED" \
   -o "$OUT_DIR" \
   --nologo
 
-cat > "$OUT_DIR/README-demo.txt" <<'TXT'
-Quản lý Quân nhân Dự bị - MVP demo
+mkdir -p "$OUT_DIR/training" "$OUT_DIR/data"
+if [[ ! -f "$FAKE_WORKBOOK" && -f "$OFFICIAL_TEMPLATE" ]]; then
+  mkdir -p "$(dirname "$FAKE_WORKBOOK")"
+  dotnet run --project "$ROOT_DIR/src/ReserveForce.Cli/ReserveForce.Cli.csproj" -- \
+    fake-workbook --template "$OFFICIAL_TEMPLATE" --output "$FAKE_WORKBOOK"
+fi
+if [[ -f "$FAKE_WORKBOOK" ]]; then
+  cp "$FAKE_WORKBOOK" "$OUT_DIR/training/qndb-pilot-fake.xlsx"
+fi
 
-1. Chạy ReserveForce.App.
-2. Chọn tệp Excel template chính thức.
-3. Chọn nơi lưu database SQLite.
-4. Bấm "Nhập template".
-5. Xem tổng quan, lỗi/cảnh báo, danh sách quân nhân, chi tiết hồ sơ đã chọn và tìm kiếm theo họ tên hoặc 4 số cuối CCCD.
-6. Xem backup gần đây và trạng thái toàn vẹn.
-7. Bấm "Tạo backup" để tạo backup thủ công.
-8. Chọn một backup, chờ kiểm tra restore, tích ô xác nhận rồi bấm "Phục hồi backup" nếu cần diễn thử restore.
+cat > "$OUT_DIR/README-pilot.txt" <<'TXT'
+Quản lý Quân nhân Dự bị - Gói pilot Windows
 
-Smoke CLI:
-  dotnet ReserveForce.Cli.dll import --workbook <file.xlsx> --database data/qndb-showcase.db
-  dotnet ReserveForce.Cli.dll people --database data/qndb-showcase.db
-  dotnet ReserveForce.Cli.dll people --database data/qndb-showcase.db --limit 1
-  dotnet ReserveForce.Cli.dll people --database data/qndb-showcase.db --search missing
-  dotnet ReserveForce.Cli.dll backup --database data/qndb-showcase.db
-  dotnet ReserveForce.Cli.dll backups --database data/qndb-showcase.db
-  dotnet ReserveForce.Cli.dll restore --database data/qndb-showcase.db --backup-id <id> --confirm
+Mục đích:
+- Chạy thử app desktop local trên Windows cho một người dùng.
+- Dùng workbook fake trong thư mục training để tập huấn và smoke test.
+- Không dùng workbook dữ liệu thật trong gói pilot.
 
-Dòng people chỉ hiển thị họ tên, CCCD đã che và ngày tạo.
-Thêm --limit <1-50> để giảm số dòng xem trước; mặc định là 50.
-Khi không có hồ sơ phù hợp, people sẽ in "Không có hồ sơ phù hợp.".
-Dòng backups hợp lệ sẽ kết thúc bằng OK. HASH_MISMATCH nghĩa là file backup không còn khớp mã kiểm tra đã lưu.
+Yêu cầu:
+- Windows x64.
+- Không cần cài .NET riêng khi manifest ghi Self-contained: true.
+- Nếu tự build với SELF_CONTAINED=false thì máy Windows cần .NET Desktop Runtime 8.
 
-Lưu ý: CCCD đầy đủ không được hiển thị trong UI hoặc CLI demo.
+Chạy UI:
+1. Mở ReserveForce.App.exe.
+2. Chọn workbook training\qndb-pilot-fake.xlsx.
+3. Chọn database trong thư mục data, ví dụ data\qndb-pilot.db.
+4. Nhập passphrase do người dùng đặt. Cần nhập lại passphrase này ở mỗi lần mở database.
+5. Bấm "Rà soát" để xem lỗi/cảnh báo/xung đột trước khi commit.
+6. Bấm "Commit lô đã rà soát" khi muốn ghi dữ liệu.
+7. Dùng tìm kiếm, sửa hồ sơ, ẩn/khôi phục, backup, restore, export theo nhu cầu pilot.
+
+Smoke CLI trong PowerShell:
+  .\ReserveForce.Cli.exe import --workbook training\qndb-pilot-fake.xlsx --database data\qndb-pilot.db --passphrase <passphrase> --review-only
+  .\ReserveForce.Cli.exe people --database data\qndb-pilot.db --passphrase <passphrase> --limit 1
+  .\ReserveForce.Cli.exe backup --database data\qndb-pilot.db --passphrase <passphrase>
+  .\ReserveForce.Cli.exe backups --database data\qndb-pilot.db --passphrase <passphrase>
+
+Kỳ vọng bảo mật:
+- Không hiển thị CCCD đầy đủ trong danh sách hoặc smoke output.
+- Không lưu passphrase thật trong README, manifest, hoặc output smoke.
+- Backup hợp lệ hiển thị OK; HASH_MISMATCH nghĩa là file backup đã bị đổi.
+
+Ghi chú:
+- Workbook fake cố ý có dòng thiếu CCCD, CCCD sai, CCCD trùng, thiếu họ tên, sai danh mục và xung đột để tập quy trình rà soát.
+- Database và backup nằm local trong thư mục data nếu dùng các lệnh mẫu trên.
 TXT
 
 cat > "$OUT_DIR/manifest.txt" <<TXT
-QNDB Management MVP demo package
+QNDB Management Windows pilot package
 Build time UTC: $BUILD_TIME
+Runtime: $RUNTIME
+Self-contained: $SELF_CONTAINED
 
 Artifacts:
-- ReserveForce.App
+- ReserveForce.App.exe
+- ReserveForce.Cli.exe
 - ReserveForce.Cli.dll
-- README-demo.txt
+- README-pilot.txt
+- training/qndb-pilot-fake.xlsx
 
 Smoke commands:
-- dotnet ReserveForce.Cli.dll import --workbook <file.xlsx> --database data/qndb-showcase.db
-- dotnet ReserveForce.Cli.dll people --database data/qndb-showcase.db
-- dotnet ReserveForce.Cli.dll people --database data/qndb-showcase.db --limit 1
-- dotnet ReserveForce.Cli.dll people --database data/qndb-showcase.db --search missing
-- dotnet ReserveForce.Cli.dll backup --database data/qndb-showcase.db
-- dotnet ReserveForce.Cli.dll backups --database data/qndb-showcase.db
-- dotnet ReserveForce.Cli.dll restore --database data/qndb-showcase.db --backup-id <id> --confirm
+- .\\ReserveForce.Cli.exe import --workbook training\\qndb-pilot-fake.xlsx --database data\\qndb-pilot.db --passphrase <passphrase> --review-only
+- .\\ReserveForce.Cli.exe people --database data\\qndb-pilot.db --passphrase <passphrase> --limit 1
+- .\\ReserveForce.Cli.exe backup --database data\\qndb-pilot.db --passphrase <passphrase>
+- .\\ReserveForce.Cli.exe backups --database data\\qndb-pilot.db --passphrase <passphrase>
 
 Expected personnel privacy token:
 - ****
 
-Expected empty personnel token:
-- Không có hồ sơ phù hợp.
+Expected review-only token:
+- Chưa commit dữ liệu
 
 Expected backup integrity token:
 - OK
 TXT
 
-echo "Demo package: $OUT_DIR"
+echo "Pilot package: $OUT_DIR"

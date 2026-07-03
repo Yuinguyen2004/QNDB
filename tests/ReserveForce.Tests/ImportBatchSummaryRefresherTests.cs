@@ -13,7 +13,7 @@ public sealed class ImportBatchSummaryRefresherTests
         var batch = await SeedBatchAsync(database.Context);
         var rows = batch.Rows.OrderBy(row => row.RowNumber).ToArray();
         rows[0].CommitOutcome = "CREATED";
-        rows[1].CommitOutcome = "SKIPPED_ERROR";
+        rows[1].CommitOutcome = "UPDATED";
         rows[2].CommitOutcome = "SKIPPED_CONFLICT";
         database.Context.DataQualityIssues.AddRange(
             NewIssue(batch.Id, rows[0].Id, "WARNING"),
@@ -33,11 +33,11 @@ public sealed class ImportBatchSummaryRefresherTests
 
         var refreshed = await database.Context.ImportBatches.SingleAsync();
         Assert.Equal(3, refreshed.TotalRows);
-        Assert.Equal(1, refreshed.SuccessRows);
+        Assert.Equal(2, refreshed.SuccessRows);
         Assert.Equal(1, refreshed.WarningRows);
         Assert.Equal(1, refreshed.ErrorRows);
         Assert.Equal(1, refreshed.ConflictRows);
-        Assert.Equal(2, refreshed.SkippedRows);
+        Assert.Equal(1, refreshed.SkippedRows);
     }
 
     [Fact]

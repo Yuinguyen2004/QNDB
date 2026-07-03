@@ -1,3 +1,4 @@
+using System.Text.Json;
 using ClosedXML.Excel;
 using Microsoft.EntityFrameworkCore;
 using ReserveForce.Data;
@@ -20,7 +21,10 @@ public sealed class OfficialTemplateExporter(ReserveForceDbContext dbContext)
             throw new IOException("Output workbook already exists.");
         }
 
-        var people = (await dbContext.QuanNhan.AsNoTracking().ToListAsync(cancellationToken))
+        var people = (await dbContext.QuanNhan
+                .AsNoTracking()
+                .Where(person => person.DeletedAt == null)
+                .ToListAsync(cancellationToken))
             .OrderBy(person => person.FullNameNormalized)
             .ThenBy(person => person.Id)
             .ToList();
@@ -42,6 +46,7 @@ public sealed class OfficialTemplateExporter(ReserveForceDbContext dbContext)
                 {
                     var rowNumber = 8 + index;
                     var person = people[index];
+                    WriteSourceCells(sheet, rowNumber, person.SourceRawJson);
                     sheet.Cell(rowNumber, 1).Value = index + 1;
                     sheet.Cell(rowNumber, 2).Value = person.CitizenIdNormalized;
                     sheet.Cell(rowNumber, 6).Value = person.FullName;
@@ -64,6 +69,33 @@ public sealed class OfficialTemplateExporter(ReserveForceDbContext dbContext)
             {
                 File.Delete(tempPath);
             }
+        }
+    }
+
+    private static void WriteSourceCells(IXLWorksheet sheet, int rowNumber, string? rawJson)
+    {
+        if (string.IsNullOrWhiteSpace(rawJson))
+        {
+            return;
+        }
+
+        using var document = JsonDocument.Parse(rawJson);
+        if (!document.RootElement.TryGetProperty("sheet1_cells", out var cells))
+        {
+            return;
+        }
+
+        foreach (var cell in cells.EnumerateArray())
+        {
+            if (!cell.TryGetProperty("column_number", out var columnNumber) ||
+                !cell.TryGetProperty("value", out var value))
+            {
+                continue;
+            }
+
+            sheet.Cell(rowNumber, columnNumber.GetInt32()).Value = value.ValueKind == JsonValueKind.Null
+                ? string.Empty
+                : value.GetString();
         }
     }
 }

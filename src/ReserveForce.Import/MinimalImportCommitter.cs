@@ -22,6 +22,12 @@ public sealed class MinimalImportCommitter(ReserveForceDbContext dbContext)
             .Select(conflict => conflict.ImportRowId)
             .ToListAsync(cancellationToken);
         var conflictRows = conflictRowIds.ToHashSet();
+        var updateConflicts = await dbContext.ImportConflicts
+            .Where(conflict =>
+                importBatchId == conflict.ImportBatchId &&
+                conflict.Status == "RESOLVED" &&
+                conflict.ResolvedAction == "UPDATE_FROM_IMPORT")
+            .ToDictionaryAsync(conflict => conflict.ImportRowId, cancellationToken);
 
         var rows = await dbContext.ImportRows
             .Where(row => row.ImportBatchId == importBatchId && row.SheetName == "1.Thông tin chung")
@@ -54,11 +60,43 @@ public sealed class MinimalImportCommitter(ReserveForceDbContext dbContext)
                     continue;
                 }
 
+                if (updateConflicts.TryGetValue(row.Id, out var updateConflict))
+                {
+                    var existing = await dbContext.QuanNhan.SingleAsync(
+                        person => person.Id == updateConflict.ExistingQuanNhanId,
+                        cancellationToken);
+                    var changedFields = new Dictionary<string, object?>();
+                    if (existing.FullName != fullName)
+                    {
+                        changedFields["full_name"] = new
+                        {
+                            old = existing.FullName,
+                            @new = fullName
+                        };
+                        existing.FullName = fullName;
+                        existing.FullNameNormalized = fullName.ToUpperInvariant();
+                        existing.UpdatedAt = DateTimeOffset.UtcNow;
+                    }
+                    existing.SourceRawJson = row.RawJson;
+
+                    dbContext.AuditLogs.Add(new AuditLog
+                    {
+                        Action = "PERSON_UPDATED",
+                        EntityType = "quan_nhan",
+                        EntityId = existing.Id,
+                        Summary = $"Updated personnel from import row {row.RowNumber}.",
+                        ChangedFieldsJson = JsonSerializer.Serialize(changedFields)
+                    });
+                    row.CommitOutcome = "UPDATED";
+                    continue;
+                }
+
                 dbContext.QuanNhan.Add(new QuanNhan
                 {
                     CitizenIdNormalized = row.CitizenIdNormalized,
                     FullName = fullName,
-                    FullNameNormalized = fullName.ToUpperInvariant()
+                    FullNameNormalized = fullName.ToUpperInvariant(),
+                    SourceRawJson = row.RawJson
                 });
                 row.CommitOutcome = "CREATED";
             }

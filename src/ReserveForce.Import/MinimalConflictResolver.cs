@@ -5,7 +5,7 @@ namespace ReserveForce.Import;
 
 public sealed class MinimalConflictResolver(ReserveForceDbContext dbContext)
 {
-    private static readonly string[] SupportedActions = ["KEEP_EXISTING", "SKIP_IMPORT_ROW"];
+    private static readonly string[] SupportedActions = ["KEEP_EXISTING", "SKIP_IMPORT_ROW", "UPDATE_FROM_IMPORT", "CREATE_NEW"];
 
     public async Task ResolveAsync(string conflictId, string action, CancellationToken cancellationToken = default)
     {

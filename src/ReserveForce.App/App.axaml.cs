@@ -25,7 +25,6 @@ public partial class App : Application
             {
                 DataContext = viewModel,
             };
-            _ = viewModel.RefreshAsync();
         }
 
         base.OnFrameworkInitializationCompleted();

@@ -28,17 +28,26 @@ public sealed class OfficialTemplateStager(ReserveForceDbContext dbContext)
         };
         dbContext.ImportBatches.Add(batch);
 
+        var inspection = OfficialTemplateDetector.Inspect(workbookPath);
         using var workbook = new XLWorkbook(workbookPath);
         foreach (var sheetName in StagedSheets)
         {
-            StageSheet(workbook.Worksheet(sheetName), batch);
+            StageSheet(
+                workbook.Worksheet(sheetName),
+                inspection.Sheet(sheetName),
+                inspection.ValidationLookups,
+                batch);
         }
 
         await dbContext.SaveChangesAsync(cancellationToken);
         return batch;
     }
 
-    private static void StageSheet(IXLWorksheet sheet, ImportBatch batch)
+    private static void StageSheet(
+        IXLWorksheet sheet,
+        SheetInspection sheetInspection,
+        IReadOnlyDictionary<string, ValidationLookup> validationLookups,
+        ImportBatch batch)
     {
         var lastRow = sheet.LastRowUsed()?.RowNumber() ?? 0;
         if (lastRow < 8)
@@ -65,15 +74,55 @@ public sealed class OfficialTemplateStager(ReserveForceDbContext dbContext)
                 RowNumber = rowNumber,
                 Stt = stt,
                 CitizenIdNormalized = QuanNhan.NormalizeCitizenId(citizenIdRaw),
-                RawJson = JsonSerializer.Serialize(new
-                {
-                    row_number = rowNumber,
-                    stt,
-                    citizen_id_raw = citizenIdRaw,
-                    full_name_raw = fullNameRaw
-                })
+                RawJson = BuildRawJson(sheet, sheetInspection, validationLookups, rowNumber, stt, citizenIdRaw, fullNameRaw)
             });
         }
+    }
+
+    private static string BuildRawJson(
+        IXLWorksheet sheet,
+        SheetInspection sheetInspection,
+        IReadOnlyDictionary<string, ValidationLookup> validationLookups,
+        int rowNumber,
+        string stt,
+        string? citizenIdRaw,
+        string? fullNameRaw)
+    {
+        var payload = new Dictionary<string, object?>
+        {
+            ["row_number"] = rowNumber,
+            ["stt"] = stt,
+            ["citizen_id_raw"] = citizenIdRaw,
+            ["full_name_raw"] = fullNameRaw
+        };
+
+        if (sheet.Name == "1.Thông tin chung")
+        {
+            payload["sheet1_cells"] = sheetInspection.Headers
+                .Select(header =>
+                {
+                    var value = Clean(sheet.Cell(rowNumber, header.ColumnNumber).GetString());
+                    return new
+                    {
+                        column_number = header.ColumnNumber,
+                        column_letter = header.ColumnLetter,
+                        header = header.DisplayName,
+                        row6 = header.Row6,
+                        row7 = header.Row7,
+                        is_required = header.IsRequired,
+                        is_hidden = header.IsHidden,
+                        validation_formula = header.ValidationFormula,
+                        validation_values = header.ValidationFormula is not null &&
+                                            validationLookups.TryGetValue(header.ValidationFormula, out var lookup)
+                            ? lookup.Values
+                            : Array.Empty<string>(),
+                        value
+                    };
+                })
+                .ToArray();
+        }
+
+        return JsonSerializer.Serialize(payload);
     }
 
     private static string? Clean(string value)

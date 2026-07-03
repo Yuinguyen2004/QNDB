@@ -48,6 +48,87 @@ public sealed class OfficialTemplateExporterTests
         }
     }
 
+    [OfficialWorkbookFact]
+    public async Task SkipsSoftDeletedPeople()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync();
+        database.Context.QuanNhan.Add(new QuanNhan
+        {
+            CitizenIdNormalized = "012345678901",
+            FullName = "ACTIVE PERSON",
+            FullNameNormalized = "ACTIVE PERSON"
+        });
+        database.Context.QuanNhan.Add(new QuanNhan
+        {
+            CitizenIdNormalized = "012345678902",
+            FullName = "DELETED PERSON",
+            FullNameNormalized = "DELETED PERSON",
+            DeletedAt = DateTimeOffset.UtcNow
+        });
+        await database.Context.SaveChangesAsync();
+
+        var outputPath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.xlsx");
+
+        try
+        {
+            var exported = await new OfficialTemplateExporter(database.Context)
+                .ExportAsync(WorkbookPath, outputPath);
+
+            Assert.Equal(1, exported);
+            using var workbook = new XLWorkbook(outputPath);
+            var sheet = workbook.Worksheet("1.Thông tin chung");
+            Assert.Equal("ACTIVE PERSON", sheet.Cell(8, 6).GetString());
+            Assert.DoesNotContain("DELETED PERSON", sheet.CellsUsed().Select(cell => cell.GetString()));
+        }
+        finally
+        {
+            File.Delete(outputPath);
+        }
+    }
+
+    [OfficialWorkbookFact]
+    public async Task ExportsStoredSheetOneTemplateFields()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync();
+        database.Context.QuanNhan.Add(new QuanNhan
+        {
+            CitizenIdNormalized = "012345678901",
+            FullName = "TEST PERSON",
+            FullNameNormalized = "TEST PERSON",
+            SourceRawJson = """
+                            {
+                                "sheet1_cells": [
+                                    {"column_number": 3, "value": "Hạng một"},
+                                    {"column_number": 5, "value": "01/02/1990"},
+                                    {"column_number": 7, "value": "Nam"},
+                                    {"column_number": 18, "value": "Hà Nội"}
+                                ]
+                            }
+                            """
+        });
+        await database.Context.SaveChangesAsync();
+
+        var outputPath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.xlsx");
+
+        try
+        {
+            await new OfficialTemplateExporter(database.Context).ExportAsync(WorkbookPath, outputPath);
+
+            using var workbook = new XLWorkbook(outputPath);
+            var sheet = workbook.Worksheet("1.Thông tin chung");
+            Assert.Equal("Hạng một", sheet.Cell(8, 3).GetString());
+            Assert.Equal("01/02/1990", sheet.Cell(8, 5).GetString());
+            Assert.Equal("Nam", sheet.Cell(8, 7).GetString());
+            Assert.Equal("Hà Nội", sheet.Cell(8, 18).GetString());
+            Assert.Equal("012345678901", sheet.Cell(8, 2).GetString());
+            Assert.Equal("TEST PERSON", sheet.Cell(8, 6).GetString());
+        }
+        finally
+        {
+            File.Delete(outputPath);
+        }
+    }
+
     private static string Sha256(string path)
     {
         using var stream = File.OpenRead(path);

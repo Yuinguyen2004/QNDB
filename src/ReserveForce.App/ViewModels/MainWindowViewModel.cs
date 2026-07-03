@@ -1,20 +1,71 @@
 ﻿using System.Collections.ObjectModel;
+using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.EntityFrameworkCore;
 using ReserveForce.Data;
 using ReserveForce.Import;
+using ReserveForce.Template;
 
 namespace ReserveForce.App.ViewModels;
 
 public sealed partial class MainWindowViewModel : ViewModelBase
 {
+    private readonly string recentDatabasePathFile;
+
+    public MainWindowViewModel()
+        : this(DefaultRecentDatabasePathFile())
+    {
+    }
+
+    public MainWindowViewModel(string recentDatabasePathFile)
+    {
+        this.recentDatabasePathFile = recentDatabasePathFile;
+        var savedPath = ReadRecentDatabasePath(recentDatabasePathFile);
+        if (!string.IsNullOrWhiteSpace(savedPath))
+        {
+            databasePath = savedPath;
+        }
+    }
+
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ImportCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ReviewImportCommand))]
+    [NotifyCanExecuteChangedFor(nameof(AnalyzeLegacyExcelCommand))]
+    [NotifyCanExecuteChangedFor(nameof(LoadLegacyRowsCommand))]
+    [NotifyCanExecuteChangedFor(nameof(StageLegacyExcelCommand))]
+    [NotifyCanExecuteChangedFor(nameof(LoadManualTemplateFieldsCommand))]
     private string workbookPath = "QNDB_đợt_2_final.xlsx";
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ImportCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ReviewImportCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RefreshCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CreateManualBackupCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RestoreSelectedBackupCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CommitLatestReviewedBatchCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SavePersonCommand))]
+    [NotifyCanExecuteChangedFor(nameof(DeleteSelectedPersonCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RestorePersonByIdCommand))]
+    [NotifyCanExecuteChangedFor(nameof(StageLegacyExcelCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ResolveLegacySoftDuplicatesAsCreateNewCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ResolveLegacySoftDuplicatesAsSkipCommand))]
     private string databasePath = "data/qndb-showcase.db";
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ImportCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ReviewImportCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RefreshCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CreateManualBackupCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RestoreSelectedBackupCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CommitLatestReviewedBatchCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SavePersonCommand))]
+    [NotifyCanExecuteChangedFor(nameof(DeleteSelectedPersonCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RestorePersonByIdCommand))]
+    [NotifyCanExecuteChangedFor(nameof(StageLegacyExcelCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ResolveLegacySoftDuplicatesAsCreateNewCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ResolveLegacySoftDuplicatesAsSkipCommand))]
+    private string databasePassphrase = string.Empty;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ExportCommand))]
@@ -25,9 +76,19 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ImportCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ReviewImportCommand))]
     [NotifyCanExecuteChangedFor(nameof(RefreshCommand))]
     [NotifyCanExecuteChangedFor(nameof(CreateManualBackupCommand))]
     [NotifyCanExecuteChangedFor(nameof(RestoreSelectedBackupCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CommitLatestReviewedBatchCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SavePersonCommand))]
+    [NotifyCanExecuteChangedFor(nameof(DeleteSelectedPersonCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RestorePersonByIdCommand))]
+    [NotifyCanExecuteChangedFor(nameof(AnalyzeLegacyExcelCommand))]
+    [NotifyCanExecuteChangedFor(nameof(LoadLegacyRowsCommand))]
+    [NotifyCanExecuteChangedFor(nameof(StageLegacyExcelCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ResolveLegacySoftDuplicatesAsCreateNewCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ResolveLegacySoftDuplicatesAsSkipCommand))]
     private bool isBusy;
 
     [ObservableProperty]
@@ -73,7 +134,21 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     private string restorePreflightStatus = "Chọn một backup để kiểm tra restore.";
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SavePersonCommand))]
+    [NotifyCanExecuteChangedFor(nameof(DeleteSelectedPersonCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ClearSelectedPersonCommand))]
     private PersonnelPreviewItem? selectedPerson;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SavePersonCommand))]
+    private string personName = string.Empty;
+
+    [ObservableProperty]
+    private string personCitizenId = string.Empty;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RestorePersonByIdCommand))]
+    private string restorePersonId = string.Empty;
 
     [ObservableProperty]
     private string personnelSearch = string.Empty;
@@ -84,8 +159,79 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty]
     private string peopleEmptyMessage = "Không có hồ sơ phù hợp.";
 
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(StageLegacyExcelCommand))]
+    private bool importWarningsReviewed;
+
+    [ObservableProperty]
+    private bool showMissingCitizenIdOnly;
+
+    [ObservableProperty]
+    private string legacySelectedSheet = string.Empty;
+
+    [ObservableProperty]
+    private int legacyHeaderRow;
+
+    [ObservableProperty]
+    private LegacyColumnOption? legacySttColumn;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(LoadLegacyRowsCommand))]
+    [NotifyCanExecuteChangedFor(nameof(StageLegacyExcelCommand))]
+    private LegacyColumnOption? legacyFullNameColumn;
+
+    [ObservableProperty]
+    private LegacyColumnOption? legacyCitizenIdColumn;
+
+    [ObservableProperty]
+    private LegacyColumnOption? legacyBirthColumn;
+
+    [ObservableProperty]
+    private LegacyColumnOption? legacyCurrentAddressColumn;
+
+    [ObservableProperty]
+    private LegacyColumnOption? legacyPhoneColumn;
+
+    [ObservableProperty]
+    private LegacyColumnOption? legacyRankColumn;
+
+    [ObservableProperty]
+    private LegacyColumnOption? legacyTitleColumn;
+
+    [ObservableProperty]
+    private LegacyColumnOption? legacyFormerUnitColumn;
+
     public ObservableCollection<BackupListItem> Backups { get; } = [];
     public ObservableCollection<PersonnelPreviewItem> People { get; } = [];
+    public ObservableCollection<ManualTemplateFieldItem> ManualTemplateFields { get; } = [];
+    public ObservableCollection<string> LegacySheets { get; } = [];
+    public ObservableCollection<LegacyColumnOption> LegacyColumns { get; } = [];
+    public ObservableCollection<LegacyDraftRowItem> LegacyRows { get; } = [];
+
+    [RelayCommand]
+    private void UseNewDatabase()
+    {
+        DatabasePath = Path.Combine("data", $"qndb-showcase-{DateTimeOffset.Now:yyyyMMdd-HHmmss}.db");
+        StatusMessage = "Đã chọn database mới. Nhập passphrase rồi rà soát hoặc nhập template.";
+        PersonnelCount = 0;
+        BatchCount = 0;
+        BackupCount = 0;
+        AuditCount = 0;
+        LatestBatch = "Chưa có dữ liệu";
+        IssueSummary = "Chưa có kết quả rà soát.";
+        LatestRestore = "Chưa có lần phục hồi nào.";
+        Backups.Clear();
+        People.Clear();
+        HasNoBackups = true;
+        HasBackups = false;
+        HasNoPeople = true;
+        PeopleEmptyMessage = "Không có hồ sơ phù hợp.";
+    }
+
+    partial void OnDatabasePathChanged(string value)
+    {
+        SaveRecentDatabasePath(value);
+    }
 
     [RelayCommand(CanExecute = nameof(CanImport))]
     public async Task ImportAsync()
@@ -102,7 +248,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         try
         {
             await using var dbContext = CreateDbContext();
-            await dbContext.Database.EnsureCreatedAsync();
+            await EnsureDatabaseReadyAsync(dbContext);
 
             var backupDirectory = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(DatabasePath))!, "backups");
             await new OfficialTemplateImportPipeline(dbContext, backupDirectory).RunAsync(WorkbookPath);
@@ -112,6 +258,167 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         catch (Exception ex)
         {
             StatusMessage = $"Không nhập được dữ liệu: {ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanReviewImport))]
+    public async Task ReviewImportAsync()
+    {
+        if (!File.Exists(WorkbookPath))
+        {
+            StatusMessage = "Không tìm thấy file Excel.";
+            return;
+        }
+
+        IsBusy = true;
+        StatusMessage = "Đang rà soát template chính thức...";
+
+        try
+        {
+            await using var dbContext = CreateDbContext();
+            await EnsureDatabaseReadyAsync(dbContext);
+            await new OfficialTemplateImportPipeline(dbContext, BackupDirectory()).StageForReviewAsync(WorkbookPath);
+            await RefreshAsync();
+            StatusMessage = "Đã rà soát template. Chưa commit dữ liệu.";
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Không rà soát được dữ liệu: {ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanAnalyzeLegacyExcel))]
+    public Task AnalyzeLegacyExcelAsync()
+    {
+        try
+        {
+            if (!File.Exists(WorkbookPath))
+            {
+                StatusMessage = "Không tìm thấy file Excel khác mẫu.";
+                return Task.CompletedTask;
+            }
+
+            using var dbContext = CreateDbContext();
+            var service = new LegacyExcelIntakeService(dbContext);
+            var analysis = service.Analyze(WorkbookPath, string.IsNullOrWhiteSpace(LegacySelectedSheet) ? null : LegacySelectedSheet);
+            ApplyLegacyAnalysis(analysis);
+            StatusMessage = $"Đã dò sheet {analysis.SelectedSheet}, header dòng {analysis.HeaderRow}. Kiểm tra mapping trước khi nạp dòng.";
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Không dò được Excel khác mẫu: {ex.Message}";
+        }
+
+        return Task.CompletedTask;
+    }
+
+    [RelayCommand(CanExecute = nameof(CanLoadLegacyRows))]
+    public Task LoadLegacyRowsAsync()
+    {
+        try
+        {
+            using var dbContext = CreateDbContext();
+            var service = new LegacyExcelIntakeService(dbContext);
+            var rows = service.ReadRows(WorkbookPath, BuildLegacyMapping());
+            LegacyRows.Clear();
+            foreach (var row in rows)
+            {
+                LegacyRows.Add(new LegacyDraftRowItem(row));
+            }
+
+            StatusMessage = $"Đã nạp {LegacyRows.Count} dòng nháp từ Excel khác mẫu. Có thể sửa trước khi tạo lô rà soát.";
+            StageLegacyExcelCommand.NotifyCanExecuteChanged();
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Không nạp được dòng nháp: {ex.Message}";
+        }
+
+        return Task.CompletedTask;
+    }
+
+    [RelayCommand(CanExecute = nameof(CanStageLegacyExcel))]
+    public async Task StageLegacyExcelAsync()
+    {
+        IsBusy = true;
+        StatusMessage = "Đang tạo lô rà soát từ Excel khác mẫu...";
+
+        try
+        {
+            await using var dbContext = CreateDbContext();
+            await EnsureDatabaseReadyAsync(dbContext);
+            var batch = await new LegacyExcelIntakeService(dbContext).StageAsync(
+                WorkbookPath,
+                LegacySelectedSheet,
+                LegacyRows.Select(row => row.ToDraftRow()));
+            ImportWarningsReviewed = false;
+            await RefreshAsync();
+            StatusMessage = $"Đã tạo lô rà soát Excel khác mẫu: {batch.TotalRows} dòng, {batch.WarningRows} cảnh báo, {batch.ConflictRows} nghi trùng.";
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Không tạo được lô rà soát Excel khác mẫu: {ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanResolveLegacySoftDuplicates))]
+    public async Task ResolveLegacySoftDuplicatesAsCreateNewAsync()
+    {
+        await ResolveLegacySoftDuplicatesAsync("CREATE_NEW", "Đã chọn tạo mới các dòng nghi trùng.");
+    }
+
+    [RelayCommand(CanExecute = nameof(CanResolveLegacySoftDuplicates))]
+    public async Task ResolveLegacySoftDuplicatesAsSkipAsync()
+    {
+        await ResolveLegacySoftDuplicatesAsync("SKIP_IMPORT_ROW", "Đã chọn bỏ qua các dòng nghi trùng.");
+    }
+
+    [RelayCommand(CanExecute = nameof(CanCommitLatestReviewedBatch))]
+    public async Task CommitLatestReviewedBatchAsync()
+    {
+        IsBusy = true;
+        StatusMessage = "Đang commit lô đã rà soát...";
+
+        try
+        {
+            await using var dbContext = CreateDbContext();
+            await EnsureDatabaseReadyAsync(dbContext);
+            var batch = (await dbContext.ImportBatches.ToListAsync())
+                .Where(item => item.Status == "PENDING")
+                .OrderByDescending(item => item.StartedAt)
+                .FirstOrDefault();
+            if (batch is null)
+            {
+                StatusMessage = "Không có lô import đang chờ commit.";
+                return;
+            }
+
+            if (batch.SourceType == "LEGACY_EXCEL" && batch.WarningRows > 0 && !ImportWarningsReviewed)
+            {
+                StatusMessage = "Excel khác mẫu còn cảnh báo. Đánh dấu đã xem cảnh báo trước khi commit.";
+                return;
+            }
+
+            await new OfficialTemplateImportPipeline(dbContext, BackupDirectory()).CommitReviewedAsync(batch.Id);
+            ImportWarningsReviewed = false;
+            await RefreshAsync();
+            StatusMessage = "Đã commit lô import đã rà soát.";
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Không commit được lô import: {ex.Message}";
         }
         finally
         {
@@ -134,10 +441,14 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         try
         {
             await using var dbContext = CreateDbContext();
-            await dbContext.Database.EnsureCreatedAsync();
+            await EnsureDatabaseReadyAsync(dbContext);
+            var missingCitizenIdCount = await dbContext.QuanNhan
+                .CountAsync(person => person.DeletedAt == null && person.CitizenIdNormalized == null);
             var count = await new OfficialTemplateExporter(dbContext)
                 .ExportAsync(WorkbookPath, ExportPath, overwrite: true);
-            StatusMessage = $"Đã xuất {count} hồ sơ vào template chính thức.";
+            StatusMessage = missingCitizenIdCount == 0
+                ? $"Đã xuất {count} hồ sơ vào template chính thức."
+                : $"Đã xuất {count} hồ sơ. Cảnh báo: {missingCitizenIdCount} hồ sơ thiếu CCCD được xuất trống.";
         }
         catch (Exception ex)
         {
@@ -158,7 +469,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         try
         {
             await using var dbContext = CreateDbContext();
-            await dbContext.Database.EnsureCreatedAsync();
+            await EnsureDatabaseReadyAsync(dbContext);
             var backup = await new ManualBackupService(dbContext, BackupDirectory()).CreateAsync();
             await RefreshAsync();
             StatusMessage = $"Đã tạo backup thủ công: {backup.BackupFileName}.";
@@ -187,7 +498,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         try
         {
             await using var dbContext = CreateDbContext();
-            await dbContext.Database.EnsureCreatedAsync();
+            await EnsureDatabaseReadyAsync(dbContext);
             var result = await new BackupRestoreService(dbContext, BackupDirectory()).RestoreAsync(SelectedBackup.Id);
             RestoreConfirmed = false;
             await RefreshAsync();
@@ -213,7 +524,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         try
         {
             await using var dbContext = CreateDbContext();
-            await dbContext.Database.EnsureCreatedAsync();
+            await EnsureDatabaseReadyAsync(dbContext);
 
             PersonnelCount = await dbContext.QuanNhan.CountAsync();
             BatchCount = await dbContext.ImportBatches.CountAsync();
@@ -266,7 +577,23 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         _ = CheckSelectedBackupPreflightAsync(value);
     }
 
+    partial void OnSelectedPersonChanged(PersonnelPreviewItem? value)
+    {
+        PersonName = value?.FullName ?? string.Empty;
+        PersonCitizenId = string.Empty;
+        RestorePersonId = value?.Id ?? string.Empty;
+        LoadManualTemplateFieldsFromRawJson(value?.SourceRawJson);
+        SavePersonCommand.NotifyCanExecuteChanged();
+        DeleteSelectedPersonCommand.NotifyCanExecuteChanged();
+        ClearSelectedPersonCommand.NotifyCanExecuteChanged();
+    }
+
     partial void OnPersonnelSearchChanged(string value)
+    {
+        _ = RefreshPeopleForSearchAsync();
+    }
+
+    partial void OnShowMissingCitizenIdOnlyChanged(bool value)
     {
         _ = RefreshPeopleForSearchAsync();
     }
@@ -277,7 +604,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         try
         {
             await using var dbContext = CreateDbContext();
-            await dbContext.Database.EnsureCreatedAsync();
+            await EnsureDatabaseReadyAsync(dbContext);
             await RefreshPeopleAsync(dbContext, searchTerm);
         }
         catch (Exception ex)
@@ -288,7 +615,9 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
     private async Task RefreshPeopleAsync(ReserveForceDbContext dbContext, string searchTerm)
     {
-        var people = await new PersonnelListQuery(dbContext).ListFirstAsync(searchTerm: searchTerm);
+        var people = await new PersonnelListQuery(dbContext).ListFirstAsync(
+            searchTerm: searchTerm,
+            missingCitizenIdOnly: ShowMissingCitizenIdOnly);
         if (PersonnelSearch != searchTerm)
         {
             return;
@@ -297,7 +626,13 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         People.Clear();
         foreach (var person in people)
         {
-            People.Add(new PersonnelPreviewItem(person.FullName, person.MaskedCitizenId, person.CreatedAt));
+            People.Add(new PersonnelPreviewItem(
+                person.Id,
+                person.FullName,
+                person.MaskedCitizenId,
+                person.CreatedAt,
+                person.SourceRawJson,
+                BuildTemplateFields(person.SourceRawJson)));
         }
         HasNoPeople = People.Count == 0;
 
@@ -305,6 +640,133 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         {
             SelectedPerson = null;
         }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanSavePerson))]
+    public async Task SavePersonAsync()
+    {
+        IsBusy = true;
+        StatusMessage = SelectedPerson is null ? "Đang tạo hồ sơ..." : "Đang cập nhật hồ sơ...";
+
+        try
+        {
+            await using var dbContext = CreateDbContext();
+            await EnsureDatabaseReadyAsync(dbContext);
+            var service = new PersonnelCrudService(dbContext);
+            var sourceRawJson = BuildManualSourceRawJson();
+            if (SelectedPerson is null)
+            {
+                await service.CreateAsync(PersonName, PersonCitizenId, sourceRawJson);
+            }
+            else
+            {
+                await service.UpdateAsync(SelectedPerson.Id, PersonName, PersonCitizenId, sourceRawJson);
+            }
+
+            await RefreshAsync();
+            StatusMessage = "Đã lưu hồ sơ.";
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Không lưu được hồ sơ: {ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanLoadManualTemplateFields))]
+    public Task LoadManualTemplateFieldsAsync()
+    {
+        try
+        {
+            if (!File.Exists(WorkbookPath))
+            {
+                StatusMessage = "Không tìm thấy file Excel để nạp cột.";
+                return Task.CompletedTask;
+            }
+
+            var inspection = OfficialTemplateDetector.Inspect(WorkbookPath);
+            ManualTemplateFields.Clear();
+            foreach (var header in inspection.Sheet("1.Thông tin chung").Headers
+                         .Where(header => !header.IsHidden && !IsCoreManualColumn(header.ColumnNumber)))
+            {
+                ManualTemplateFields.Add(new ManualTemplateFieldItem(
+                    header.ColumnNumber,
+                    header.ColumnLetter,
+                    header.DisplayName,
+                    header.IsRequired,
+                    string.Empty));
+            }
+
+            StatusMessage = $"Đã nạp {ManualTemplateFields.Count} trường từ template.";
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Không nạp được cột template: {ex.Message}";
+        }
+
+        return Task.CompletedTask;
+    }
+
+    [RelayCommand(CanExecute = nameof(CanDeleteSelectedPerson))]
+    public async Task DeleteSelectedPersonAsync()
+    {
+        if (SelectedPerson is null)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        StatusMessage = "Đang ẩn hồ sơ...";
+
+        try
+        {
+            await using var dbContext = CreateDbContext();
+            await EnsureDatabaseReadyAsync(dbContext);
+            await new PersonnelCrudService(dbContext).SoftDeleteAsync(SelectedPerson.Id);
+            await RefreshAsync();
+            StatusMessage = "Đã ẩn hồ sơ.";
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Không ẩn được hồ sơ: {ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanRestorePersonById))]
+    public async Task RestorePersonByIdAsync()
+    {
+        IsBusy = true;
+        StatusMessage = "Đang khôi phục hồ sơ...";
+
+        try
+        {
+            await using var dbContext = CreateDbContext();
+            await EnsureDatabaseReadyAsync(dbContext);
+            await new PersonnelCrudService(dbContext).RestoreAsync(RestorePersonId);
+            await RefreshAsync();
+            StatusMessage = "Đã khôi phục hồ sơ.";
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Không khôi phục được hồ sơ: {ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanClearSelectedPerson))]
+    public void ClearSelectedPerson()
+    {
+        SelectedPerson = null;
     }
 
     private async Task CheckSelectedBackupPreflightAsync(BackupListItem? backup)
@@ -322,7 +784,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         try
         {
             await using var dbContext = CreateDbContext();
-            await dbContext.Database.EnsureCreatedAsync();
+            await EnsureDatabaseReadyAsync(dbContext);
             var result = await new BackupRestorePreflight(dbContext).CheckAsync(backup.Id);
             if (SelectedBackup?.Id != backup.Id)
             {
@@ -342,30 +804,203 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
     private bool CanImport()
     {
-        return !IsBusy && !string.IsNullOrWhiteSpace(WorkbookPath) && !string.IsNullOrWhiteSpace(DatabasePath);
+        return CanUseDatabase() && !string.IsNullOrWhiteSpace(WorkbookPath);
+    }
+
+    private bool CanLoadManualTemplateFields()
+    {
+        return !string.IsNullOrWhiteSpace(WorkbookPath);
+    }
+
+    private bool CanReviewImport()
+    {
+        return CanImport();
+    }
+
+    private bool CanAnalyzeLegacyExcel()
+    {
+        return !IsBusy && !string.IsNullOrWhiteSpace(WorkbookPath);
+    }
+
+    private bool CanLoadLegacyRows()
+    {
+        return !IsBusy &&
+               File.Exists(WorkbookPath) &&
+               !string.IsNullOrWhiteSpace(LegacySelectedSheet) &&
+               LegacyHeaderRow > 0 &&
+               LegacyFullNameColumn is not null;
+    }
+
+    private bool CanStageLegacyExcel()
+    {
+        return CanUseDatabase() && LegacyRows.Count > 0 && LegacyFullNameColumn is not null;
+    }
+
+    private bool CanResolveLegacySoftDuplicates()
+    {
+        return CanUseDatabase();
+    }
+
+    private bool CanCommitLatestReviewedBatch()
+    {
+        return CanUseDatabase();
     }
 
     private bool CanRefresh()
     {
-        return !IsBusy && !string.IsNullOrWhiteSpace(DatabasePath);
+        return CanUseDatabase();
     }
 
     private bool CanCreateManualBackup()
     {
-        return !IsBusy && !string.IsNullOrWhiteSpace(DatabasePath);
+        return CanUseDatabase();
     }
 
     private bool CanExport()
     {
-        return !IsBusy &&
+        return CanUseDatabase() &&
                !string.IsNullOrWhiteSpace(WorkbookPath) &&
-               !string.IsNullOrWhiteSpace(DatabasePath) &&
                !string.IsNullOrWhiteSpace(ExportPath);
     }
 
     private bool CanRestoreSelectedBackup()
     {
-        return !IsBusy && SelectedBackup is not null && SelectedBackupCanRestore && RestoreConfirmed;
+        return CanUseDatabase() && SelectedBackup is not null && SelectedBackupCanRestore && RestoreConfirmed;
+    }
+
+    private bool CanSavePerson()
+    {
+        return CanUseDatabase() && !string.IsNullOrWhiteSpace(PersonName);
+    }
+
+    private bool CanDeleteSelectedPerson()
+    {
+        return CanUseDatabase() && SelectedPerson is not null;
+    }
+
+    private bool CanClearSelectedPerson()
+    {
+        return SelectedPerson is not null;
+    }
+
+    private bool CanRestorePersonById()
+    {
+        return CanUseDatabase() && !string.IsNullOrWhiteSpace(RestorePersonId);
+    }
+
+    private bool CanUseDatabase()
+    {
+        return !IsBusy &&
+               !string.IsNullOrWhiteSpace(DatabasePath) &&
+               !string.IsNullOrWhiteSpace(DatabasePassphrase);
+    }
+
+    private void ApplyLegacyAnalysis(LegacyExcelAnalysis analysis)
+    {
+        LegacySheets.Clear();
+        foreach (var sheet in analysis.Sheets)
+        {
+            LegacySheets.Add(sheet);
+        }
+
+        LegacyColumns.Clear();
+        LegacyColumns.Add(LegacyColumnOption.None);
+        foreach (var header in analysis.Headers)
+        {
+            LegacyColumns.Add(new LegacyColumnOption(header.ColumnNumber, $"{header.ColumnLetter} - {header.Header}"));
+        }
+
+        LegacySelectedSheet = analysis.SelectedSheet;
+        LegacyHeaderRow = analysis.HeaderRow;
+        LegacySttColumn = FindColumn(analysis.Suggestions.SttColumn);
+        LegacyFullNameColumn = FindColumn(analysis.Suggestions.FullNameColumn);
+        LegacyCitizenIdColumn = FindColumn(analysis.Suggestions.CitizenIdColumn);
+        LegacyBirthColumn = FindColumn(analysis.Suggestions.BirthColumn);
+        LegacyCurrentAddressColumn = FindColumn(analysis.Suggestions.CurrentAddressColumn);
+        LegacyPhoneColumn = FindColumn(analysis.Suggestions.PhoneColumn);
+        LegacyRankColumn = FindColumn(analysis.Suggestions.RankColumn);
+        LegacyTitleColumn = FindColumn(analysis.Suggestions.TitleColumn);
+        LegacyFormerUnitColumn = FindColumn(analysis.Suggestions.FormerUnitColumn);
+        LegacyRows.Clear();
+
+        LegacyFullNameColumn ??= LegacyColumnOption.None;
+        LegacyCitizenIdColumn ??= LegacyColumnOption.None;
+        LegacyBirthColumn ??= LegacyColumnOption.None;
+        LegacyCurrentAddressColumn ??= LegacyColumnOption.None;
+        LegacyPhoneColumn ??= LegacyColumnOption.None;
+        LegacyRankColumn ??= LegacyColumnOption.None;
+        LegacyTitleColumn ??= LegacyColumnOption.None;
+        LegacyFormerUnitColumn ??= LegacyColumnOption.None;
+        LegacySttColumn ??= LegacyColumnOption.None;
+
+        LoadLegacyRowsCommand.NotifyCanExecuteChanged();
+        StageLegacyExcelCommand.NotifyCanExecuteChanged();
+    }
+
+    private LegacyColumnOption? FindColumn(int? columnNumber)
+    {
+        return columnNumber is null
+            ? LegacyColumnOption.None
+            : LegacyColumns.FirstOrDefault(column => column.ColumnNumber == columnNumber) ?? LegacyColumnOption.None;
+    }
+
+    private LegacyExcelMapping BuildLegacyMapping()
+    {
+        return new LegacyExcelMapping(
+            LegacySelectedSheet,
+            LegacyHeaderRow,
+            LegacySttColumn?.ColumnNumber,
+            LegacyFullNameColumn?.ColumnNumber,
+            LegacyCitizenIdColumn?.ColumnNumber,
+            LegacyBirthColumn?.ColumnNumber,
+            LegacyCurrentAddressColumn?.ColumnNumber,
+            LegacyPhoneColumn?.ColumnNumber,
+            LegacyRankColumn?.ColumnNumber,
+            LegacyTitleColumn?.ColumnNumber,
+            LegacyFormerUnitColumn?.ColumnNumber);
+    }
+
+    private async Task ResolveLegacySoftDuplicatesAsync(string action, string message)
+    {
+        IsBusy = true;
+
+        try
+        {
+            await using var dbContext = CreateDbContext();
+            await EnsureDatabaseReadyAsync(dbContext);
+            var batch = (await dbContext.ImportBatches.ToListAsync())
+                .Where(item => item.Status == "PENDING" && item.SourceType == "LEGACY_EXCEL")
+                .OrderByDescending(item => item.StartedAt)
+                .FirstOrDefault();
+            if (batch is null)
+            {
+                StatusMessage = "Không có lô Excel khác mẫu đang chờ xử lý.";
+                return;
+            }
+
+            var conflicts = await dbContext.ImportConflicts
+                .Where(conflict =>
+                    conflict.ImportBatchId == batch.Id &&
+                    conflict.ConflictType == "SOFT_DUPLICATE" &&
+                    conflict.Status == "PENDING")
+                .ToListAsync();
+            foreach (var conflict in conflicts)
+            {
+                await new MinimalConflictResolver(dbContext).ResolveAsync(conflict.Id, action);
+            }
+
+            await new ImportBatchSummaryRefresher(dbContext).RefreshAsync(batch.Id);
+            await RefreshAsync();
+            StatusMessage = $"{message} Số dòng: {conflicts.Count}.";
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Không xử lý được dòng nghi trùng: {ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
     }
 
     private static async Task<string> BuildIssueSummaryAsync(ReserveForceDbContext dbContext, string importBatchId)
@@ -422,6 +1057,168 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         };
     }
 
+    private static IReadOnlyList<TemplateFieldItem> BuildTemplateFields(string? rawJson)
+    {
+        if (string.IsNullOrWhiteSpace(rawJson))
+        {
+            return [];
+        }
+
+        using var document = JsonDocument.Parse(rawJson);
+        var fields = new List<TemplateFieldItem>();
+        if (document.RootElement.TryGetProperty("sheet1_cells", out var cells))
+        {
+            fields.AddRange(cells.EnumerateArray()
+            .Where(cell => !ReadBool(cell, "is_hidden") && !string.IsNullOrWhiteSpace(ReadString(cell, "value")))
+            .Select(cell => new TemplateFieldItem(
+                LabelTemplateField(ReadString(cell, "row6"), ReadString(cell, "row7"), ReadString(cell, "header")),
+                ReadString(cell, "value")!)));
+        }
+
+        if (document.RootElement.TryGetProperty("legacy_cells", out var legacyCells))
+        {
+            fields.AddRange(legacyCells.EnumerateArray()
+                .Where(cell => !string.IsNullOrWhiteSpace(ReadString(cell, "value")))
+                .Select(cell => new TemplateFieldItem(
+                    $"Nguồn ngoài / {ReadString(cell, "header") ?? "Trường"}",
+                    ReadString(cell, "value")!)));
+        }
+
+        return fields;
+    }
+
+    private void LoadManualTemplateFieldsFromRawJson(string? rawJson)
+    {
+        ManualTemplateFields.Clear();
+        if (string.IsNullOrWhiteSpace(rawJson))
+        {
+            return;
+        }
+
+        using var document = JsonDocument.Parse(rawJson);
+        if (!document.RootElement.TryGetProperty("sheet1_cells", out var cells))
+        {
+            return;
+        }
+
+        foreach (var cell in cells.EnumerateArray()
+                     .Where(cell => !ReadBool(cell, "is_hidden") && TryReadInt(cell, "column_number", out var columnNumber) &&
+                                    !IsCoreManualColumn(columnNumber)))
+        {
+            ManualTemplateFields.Add(new ManualTemplateFieldItem(
+                cell.GetProperty("column_number").GetInt32(),
+                ReadString(cell, "column_letter") ?? string.Empty,
+                LabelTemplateField(ReadString(cell, "row6"), ReadString(cell, "row7"), ReadString(cell, "header")),
+                ReadBool(cell, "is_required"),
+                ReadString(cell, "value") ?? string.Empty));
+        }
+    }
+
+    private string? BuildManualSourceRawJson()
+    {
+        if (ManualTemplateFields.Count == 0)
+        {
+            return SelectedPerson?.SourceRawJson;
+        }
+
+        var cells = ManualTemplateFields
+            .Select(field => new
+            {
+                column_number = field.ColumnNumber,
+                column_letter = field.ColumnLetter,
+                header = field.Name,
+                row6 = field.Name,
+                row7 = string.Empty,
+                is_required = field.IsRequired,
+                is_hidden = false,
+                validation_formula = (string?)null,
+                validation_values = Array.Empty<string>(),
+                value = Clean(field.Value)
+            })
+            .ToArray();
+
+        return JsonSerializer.Serialize(new Dictionary<string, object?>
+        {
+            ["sheet1_cells"] = cells
+        });
+    }
+
+    private static string LabelTemplateField(string? row6, string? row7, string? fallback)
+    {
+        row6 = Clean(row6);
+        row7 = Clean(row7);
+        if (row6 is not null && row7 is not null)
+        {
+            return $"{row6} / {row7}";
+        }
+
+        return row6 ?? row7 ?? fallback ?? "Trường";
+    }
+
+    private static bool ReadBool(JsonElement element, string name)
+    {
+        return element.TryGetProperty(name, out var value) &&
+               value.ValueKind == JsonValueKind.True;
+    }
+
+    private static string? ReadString(JsonElement element, string name)
+    {
+        return element.TryGetProperty(name, out var value) &&
+               value.ValueKind != JsonValueKind.Null
+            ? Clean(value.GetString())
+            : null;
+    }
+
+    private static bool TryReadInt(JsonElement element, string name, out int value)
+    {
+        value = 0;
+        return element.TryGetProperty(name, out var property) && property.TryGetInt32(out value);
+    }
+
+    private static bool IsCoreManualColumn(int columnNumber)
+    {
+        return columnNumber is 1 or 2 or 6;
+    }
+
+    private static string? Clean(string? value)
+    {
+        var clean = (value ?? string.Empty).Trim();
+        return clean.Length == 0 ? null : clean;
+    }
+
+    private static string DefaultRecentDatabasePathFile()
+    {
+        return Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "ReserveForce",
+            "recent-database.txt");
+    }
+
+    private static string? ReadRecentDatabasePath(string path)
+    {
+        return File.Exists(path) ? File.ReadAllText(path).Trim() : null;
+    }
+
+    private void SaveRecentDatabasePath(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return;
+        }
+
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(recentDatabasePathFile))!);
+            File.WriteAllText(recentDatabasePathFile, value.Trim());
+        }
+        catch (IOException)
+        {
+        }
+        catch (UnauthorizedAccessException)
+        {
+        }
+    }
+
     private string BackupDirectory()
     {
         return Path.Combine(Path.GetDirectoryName(Path.GetFullPath(DatabasePath))!, "backups");
@@ -429,13 +1226,123 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
     private ReserveForceDbContext CreateDbContext()
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(DatabasePath))!);
-        var options = new DbContextOptionsBuilder<ReserveForceDbContext>()
-            .UseSqlite($"Data Source={DatabasePath}")
-            .Options;
-        return new ReserveForceDbContext(options);
+        return new ReserveForceDbContext(ReserveForceDbContextOptions.CreateSqlite(DatabasePath, DatabasePassphrase));
+    }
+
+    private async Task EnsureDatabaseReadyAsync(ReserveForceDbContext dbContext)
+    {
+        await new DatabaseSchemaMigrator(dbContext, BackupDirectory()).MigrateAsync();
     }
 }
 
 public sealed record BackupListItem(string Id, string Type, string FileName, string CreatedAt, string IntegrityStatus);
-public sealed record PersonnelPreviewItem(string FullName, string MaskedCitizenId, string CreatedAt);
+public sealed record PersonnelPreviewItem(
+    string Id,
+    string FullName,
+    string MaskedCitizenId,
+    string CreatedAt,
+    string? SourceRawJson,
+    IReadOnlyList<TemplateFieldItem> TemplateFields);
+
+public sealed record TemplateFieldItem(string Name, string Value);
+
+public sealed record LegacyColumnOption(int? ColumnNumber, string Label)
+{
+    public static LegacyColumnOption None { get; } = new(null, "(Không dùng)");
+    public override string ToString() => Label;
+}
+
+public sealed partial class LegacyDraftRowItem : ObservableObject
+{
+    private readonly IReadOnlyList<LegacyExcelCell> cells;
+
+    public LegacyDraftRowItem(LegacyExcelDraftRow row)
+    {
+        cells = row.Cells;
+        RowNumber = row.RowNumber;
+        Stt = row.Stt ?? string.Empty;
+        FullName = row.FullName;
+        CitizenId = row.CitizenId ?? string.Empty;
+        Birth = row.Birth ?? string.Empty;
+        CurrentAddress = row.CurrentAddress ?? string.Empty;
+        Phone = row.Phone ?? string.Empty;
+        Rank = row.Rank ?? string.Empty;
+        Title = row.Title ?? string.Empty;
+        FormerUnit = row.FormerUnit ?? string.Empty;
+    }
+
+    public int RowNumber { get; }
+
+    [ObservableProperty]
+    private string stt = string.Empty;
+
+    [ObservableProperty]
+    private string fullName = string.Empty;
+
+    [ObservableProperty]
+    private string citizenId = string.Empty;
+
+    [ObservableProperty]
+    private string birth = string.Empty;
+
+    [ObservableProperty]
+    private string currentAddress = string.Empty;
+
+    [ObservableProperty]
+    private string phone = string.Empty;
+
+    [ObservableProperty]
+    private string rank = string.Empty;
+
+    [ObservableProperty]
+    private string title = string.Empty;
+
+    [ObservableProperty]
+    private string formerUnit = string.Empty;
+
+    public LegacyExcelDraftRow ToDraftRow()
+    {
+        var patchedCells = cells.Select(cell => cell.MappedField switch
+        {
+            "stt" => cell with { Value = Stt },
+            "full_name" => cell with { Value = FullName },
+            "citizen_id" => cell with { Value = CitizenId },
+            "birth" => cell with { Value = Birth },
+            "current_address" => cell with { Value = CurrentAddress },
+            "phone" => cell with { Value = Phone },
+            "rank" => cell with { Value = Rank },
+            "title" => cell with { Value = Title },
+            "former_unit" => cell with { Value = FormerUnit },
+            _ => cell
+        }).ToArray();
+
+        return new LegacyExcelDraftRow(
+            RowNumber,
+            Stt,
+            FullName,
+            CitizenId,
+            Birth,
+            CurrentAddress,
+            Phone,
+            Rank,
+            Title,
+            FormerUnit,
+            patchedCells);
+    }
+}
+
+public sealed partial class ManualTemplateFieldItem(
+    int columnNumber,
+    string columnLetter,
+    string name,
+    bool isRequired,
+    string value) : ObservableObject
+{
+    public int ColumnNumber { get; } = columnNumber;
+    public string ColumnLetter { get; } = columnLetter;
+    public string Name { get; } = name;
+    public bool IsRequired { get; } = isRequired;
+
+    [ObservableProperty]
+    private string value = value;
+}

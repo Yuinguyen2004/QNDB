@@ -68,6 +68,28 @@ public sealed class BackupRestorePreflightTests
         }
     }
 
+    [Fact]
+    public async Task RejectsSqliteFileWithoutSchemaMarker()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync();
+        var path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.rfbackup");
+
+        try
+        {
+            await using var context = new ReserveForceDbContext(ReserveForceDbContextOptions.CreateSqlite(path));
+            await context.Database.EnsureCreatedAsync();
+
+            var result = await new BackupRestorePreflight(database.Context).CheckFileAsync(path);
+
+            Assert.False(result.CanRestore);
+            Assert.Equal("MISSING_SCHEMA", result.Status);
+        }
+        finally
+        {
+            DeleteQuietly(path);
+        }
+    }
+
     private static async Task<ImportBackup> SeedBackupFileAsync(
         ReserveForceDbContext dbContext,
         string content,
