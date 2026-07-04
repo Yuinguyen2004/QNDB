@@ -11,6 +11,10 @@ dist/
 bin/
 obj/
 
+# Python bytecode from local sidecar checks.
+__pycache__/
+*.pyc
+
 # Downloaded Harness CLI binary for installed project instances.
 scripts/bin/harness-cli
 scripts/bin/harness-cli.exe
@@ -19,3 +23,7 @@ scripts/bin/harness-cli.exe
 QNDB_*.xlsx
 *.rfbackup
 data/
+
+# Local OCR backend environment for VietOCR/RAGFlow experiments.
+.ocr-venv/
+.ocr-backends/

@@ -124,9 +124,9 @@
             </Border>
 
             <Border Grid.Row="2" Classes="card">
-                <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="12">
-                    <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="8">
-                        <TextBlock Text="Nhập Excel khác mẫu"
+                <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="12">
+                    <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="8">
+                        <TextBlock Text="Nhập dữ liệu ngoài"
                                    FontSize="18"
                                    FontWeight="SemiBold"
                                    Foreground="#142033"
@@ -143,13 +143,33 @@
                         <Button Grid.Column="4"
                                 Command="{Binding CommitLatestLegacyBatchCommand}"
                                 Content="Commit khác mẫu"/>
+                        <Button Grid.Column="5"
+                                Command="{Binding RunOcrCommand}"
+                                Content="OCR"/>
+                        <Button Grid.Column="6"
+                                Command="{Binding StageOcrCommand}"
+                                Content="Import OCR"/>
+                        <Button Grid.Column="7"
+                                Command="{Binding CommitLatestOcrBatchCommand}"
+                                Content="Commit OCR"/>
                     </Grid>
                     <Grid Grid.Row="1" ColumnDefinitions="120,*,Auto" ColumnSpacing="10" VerticalAlignment="Center">
                         <TextBlock Text="File khác mẫu" Classes="label" VerticalAlignment="Center"/>
                         <TextBox Grid.Column="1" Text="{Binding LegacyWorkbookPath}"/>
                         <Button Grid.Column="2" Content="Chọn Excel khác mẫu" Click="ChooseLegacyWorkbook_Click"/>
                     </Grid>
-                    <Grid Grid.Row="2" ColumnDefinitions="120,*,90,80" ColumnSpacing="10">
+                    <Grid Grid.Row="2" ColumnDefinitions="120,*,Auto" ColumnSpacing="10" VerticalAlignment="Center">
+                        <TextBlock Text="File scan/PDF/ảnh" Classes="label" VerticalAlignment="Center"/>
+                        <TextBox Grid.Column="1" Text="{Binding OcrFilePath}"/>
+                        <Button Grid.Column="2" Content="Chọn scan/PDF/ảnh" Click="ChooseOcrFile_Click"/>
+                    </Grid>
+                    <TextBox Grid.Row="3"
+                             Text="{Binding OcrSourceText}"
+                             AcceptsReturn="True"
+                             IsReadOnly="True"
+                             MaxHeight="90"
+                             PlaceholderText="Text OCR sẽ hiện ở đây khi có kết quả"/>
+                    <Grid Grid.Row="4" ColumnDefinitions="120,*,90,80" ColumnSpacing="10">
                         <TextBlock Text="Sheet" Classes="label" VerticalAlignment="Center"/>
                         <ComboBox Grid.Column="1"
                                   ItemsSource="{Binding LegacySheets}"
@@ -157,7 +177,7 @@
                         <TextBlock Grid.Column="2" Text="Header dòng" Classes="label" VerticalAlignment="Center"/>
                         <TextBox Grid.Column="3" Text="{Binding LegacyHeaderRow}"/>
                     </Grid>
-                    <Grid Grid.Row="3" RowDefinitions="Auto,Auto,Auto" RowSpacing="8">
+                    <Grid Grid.Row="5" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="8">
                         <Grid ColumnDefinitions="120,*,120,*,120,*" ColumnSpacing="10">
                             <TextBlock Text="Họ tên" Classes="label" VerticalAlignment="Center"/>
                             <ComboBox Grid.Column="1" ItemsSource="{Binding LegacyColumns}" SelectedItem="{Binding LegacyFullNameColumn}"/>
@@ -183,7 +203,7 @@
                             <ComboBox Grid.Column="5" ItemsSource="{Binding LegacyColumns}" SelectedItem="{Binding LegacySttColumn}"/>
                         </Grid>
                     </Grid>
-                    <Grid Grid.Row="4" RowDefinitions="Auto,*,Auto" RowSpacing="8">
+                    <Grid Grid.Row="6" RowDefinitions="Auto,*,Auto" RowSpacing="8">
                         <Grid ColumnDefinitions="46,160,120,90,220,130,120,130,160" ColumnSpacing="8">
                             <TextBlock Text="Dòng" Classes="label"/>
                             <TextBlock Grid.Column="1" Text="Họ tên" Classes="label"/>

@@ -63,6 +63,32 @@ public partial class MainWindow : Window
         }
     }
 
+    private async void ChooseOcrFile_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel viewModel)
+        {
+            return;
+        }
+
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Chọn file scan/PDF/ảnh",
+            AllowMultiple = false,
+            FileTypeFilter =
+            [
+                new FilePickerFileType("Scan/PDF/ảnh")
+                {
+                    Patterns = ["*.pdf", "*.png", "*.jpg", "*.jpeg"]
+                }
+            ]
+        });
+
+        if (files.Count > 0)
+        {
+            viewModel.OcrFilePath = files[0].Path.LocalPath;
+        }
+    }
+
     private async void ChooseDatabase_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
         if (DataContext is not MainWindowViewModel viewModel)

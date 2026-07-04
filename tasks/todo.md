@@ -1,5 +1,51 @@
 # Todo
 
+## Local OCR Intake MVP Plan
+
+- [x] Chốt scope MVP: local-only OCR, không gọi cloud.
+- [x] Chốt đầu vào: PDF, PNG, JPG/JPEG; ưu tiên danh sách dạng bảng nhiều người.
+- [x] Chốt engine: VietOCR + DeepDoc chạy local sidecar trên máy hiện tại trước khi đóng gói cho khách.
+- [x] Chốt dữ liệu cần trích xuất: họ tên, CCCD nếu có, năm/ngày sinh, cấp bậc, chức vụ, đơn vị trước khi nghỉ hưu, địa chỉ hiện nay, số điện thoại.
+- [x] Chốt review rule: OCR chỉ tạo draft rows/warnings; người dùng review/sửa trước khi commit; thiếu họ tên block, thiếu CCCD warning, CCCD sai format block hoặc để trống sau review.
+- [x] Chốt handwriting: best-effort trong bảng/form có layout rõ; không cam kết chữ viết tay tự do trong MVP.
+- [x] Chốt fallback: nếu không tách được bảng rõ, hiển thị text OCR theo trang để nhập/sửa thủ công trong review.
+- [x] Chốt metadata: lưu source file/page/text/candidates/confidence/parser version trong source JSON; không lưu ảnh binary vào DB.
+- [x] Chốt giới hạn MVP: 1 file/lần, tối đa 20 trang hoặc 200 dòng OCR; status text đơn giản.
+- [x] Explore current import/review pipeline extension point.
+- [x] Explore VietOCR + DeepDoc local sidecar setup and JSON contract.
+- [x] Add synthetic PDF/image fixture generation for demo proof.
+- [x] Implement C# sidecar invocation and OCR staging path.
+- [x] Add Avalonia card for PDF/scan/image intake with status and source text.
+- [x] Reuse existing review grid/edit/commit/export behavior.
+- [x] Verify synthetic flow: choose file -> OCR -> review -> edit one field -> commit -> export.
+
+## Local OCR Intake MVP Definition Of Done
+
+- [x] Synthetic PDF/PNG/JPG runs through local sidecar without cloud calls.
+- [x] OCR output appears as editable draft rows in the existing review grid.
+- [x] At least one OCR field can be corrected before commit.
+- [x] Commit writes reviewed rows to the encrypted DB through the existing review rules.
+- [x] Export writes committed rows into the official template path.
+- [x] OCR errors do not create pending batches and show a clear UI message.
+- [x] OCR source text/candidate metadata is preserved for debug/audit.
+
+## Local OCR Intake MVP Review
+
+- Added `tools/ocr-sidecar/ocr_sidecar.py` as a local-only Python sidecar boundary with synthetic PNG/JPG/PDF fixture generation and a smoke command.
+- Added C# OCR sidecar contract parsing, process invocation, draft-row mapping, OCR metadata preservation, and `OCR` import staging.
+- Reused the existing editable review grid and review-before-commit flow; OCR rows stage into sheet `1.Thông tin chung`.
+- Added Avalonia controls to select PDF/PNG/JPG/JPEG files, run OCR, stage OCR, commit OCR, and inspect OCR source text.
+- Added tests for sidecar contract parsing, OCR staging metadata, synthetic file sidecar process flow, and ViewModel OCR review/commit behavior.
+- Focused tests passed: `dotnet test ReserveForce.sln --filter "FullyQualifiedName~OcrSidecarContractTests|FullyQualifiedName~OcrIntakeServiceTests|FullyQualifiedName~OcrDemoFixtureTests|FullyQualifiedName~MainWindowViewModelTests"` passed 35 tests.
+- Full suite passed: `dotnet test ReserveForce.sln` passed 147 tests.
+- Avalonia launch smoke ran for 10 seconds with no stderr until timeout.
+- Sidecar smoke passed: `python3 tools/ocr-sidecar/ocr_sidecar.py smoke` processed synthetic PDF, PNG, and JPG with 2 rows each.
+- Sidecar doctor reports real-backend readiness explicitly and now passes on this machine with `.ocr-venv`, local VietOCR config/weights, local RAGFlow checkout, and DeepDoc ONNX models under `.ocr-backends`.
+- Added `tools/ocr-sidecar/setup_backend.sh --download-models` to create a local `.ocr-venv`, install Torch CPU/VietOCR/DeepDoc OCR dependencies, and cache VietOCR plus DeepDoc model files without touching system Python.
+- Added non-manifest OCR execution: PDFs try local `pdftotext -layout` first in auto mode, then scanned PDFs/images rasterize locally and use DeepDoc text detection plus VietOCR recognition; output preserves the same review-grid JSON contract.
+- Real backend smoke passed on generated non-manifest PDF: sidecar returned `status=ok`, `source_kind=pdf-scan`, 1 page, 2 draft rows, CCCD for the second row, birth/rank/phone fields, and no errors.
+- Remaining gap before customer calibration: run the same path against customer sample scans when they arrive and tune field heuristics for their layout/handwriting quality.
+
 ## P0-P2 Legacy Follow-up Fix Plan
 
 - [x] Split official template import, legacy Excel import, export template, and export output paths in the UI.
