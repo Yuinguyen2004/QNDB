@@ -1,5 +1,39 @@
 # Todo
 
+## Office-Friendly UI Redesign Plan
+
+- [x] Make the first screen about personnel records, not import machinery.
+- [x] Reorganize the Avalonia window into office-friendly work areas: records, import, export, backup/restore, and status.
+- [x] Rename technical labels such as DB, passphrase, commit, OCR, and mapping into plain Vietnamese office language.
+- [x] Keep the existing ViewModel and commands; only change layout, grouping, and copy unless a binding gap appears.
+- [x] Preserve safety gates for import review, warning confirmation, backup restore confirmation, and encrypted database opening.
+- [x] Verify with build/tests and an Avalonia launch smoke.
+
+## Office-Friendly UI Redesign Review
+
+- Reworked the Avalonia main window into an office-style tabbed layout that opens on `Hồ sơ`, with separate work areas for `Nhập dữ liệu`, `Xuất Excel`, `Sao lưu`, and `Theo dõi`.
+- Replaced technical visible copy with office-friendly Vietnamese: `Tệp dữ liệu`, `Mật khẩu dữ liệu`, `Lưu lô`, `Đọc file scan/PDF/ảnh`, `Bản sao lưu`, and `Mẫu chính thức`.
+- Kept existing bindings, commands, safety confirmations, import review gates, encrypted file opening, backup restore preflight, and warning acknowledgement behavior.
+- Added ViewModel copy translation for status bar, batch status, restore summaries, and backup preflight messages so the redesigned UI does not surface raw terms like commit, OCR, database, or restore on the main workflow.
+- Build passed: `dotnet build ReserveForce.sln` with 0 warnings and 0 errors.
+- Full test suite passed: `dotnet test ReserveForce.sln --no-build` passed 147 tests.
+- Avalonia smoke passed: `dotnet run --project src/ReserveForce.App/ReserveForce.App.csproj --no-build` opened successfully; visual screenshot saved at `/tmp/qndb-office-ui.png`.
+
+## Manual Entry Panel Compactness Fix Review
+
+- Fixed the `Thêm hoặc cập nhật hồ sơ` panel so the supplementary template fields use a capped internal `ListBox` instead of stretching the whole form.
+- Removed star-height rows from the right-side record form to keep the panel closer to its content height.
+- Build passed: `dotnet build ReserveForce.sln` with 0 warnings and 0 errors.
+- Full test suite passed: `dotnet test ReserveForce.sln --no-build` passed 147 tests.
+- Avalonia smoke passed: focused window screenshot saved at `/tmp/qndb-manual-panel-listbox.png`.
+
+## Personnel List Own Scroll Review
+
+- Kept the outer `ScrollViewer` for the `Hồ sơ` tab so the full page can still scroll when the right-side form is taller than the viewport.
+- Added a capped internal `ListBox` height for `Danh sách quân nhân` so long personnel lists scroll inside the left card instead of stretching the page.
+- Build passed: `dotnet build ReserveForce.sln` with 0 warnings and 0 errors.
+- Avalonia smoke passed: focused window screenshot saved at `/tmp/qndb-page-and-list-scroll.png`.
+
 ## Local OCR Intake MVP Plan
 
 - [x] Chốt scope MVP: local-only OCR, không gọi cloud.

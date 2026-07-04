@@ -90,8 +90,8 @@ public sealed class MainWindowViewModelTests
         Assert.Equal(1, viewModel.BackupCount);
         Assert.Equal(1, viewModel.AuditCount);
         Assert.Equal("Đã cập nhật tổng quan.", viewModel.StatusMessage);
-        Assert.Contains("Template chính thức", viewModel.LatestBatch);
-        Assert.Contains("IMPORTED", viewModel.LatestBatch);
+        Assert.Contains("Mẫu chính thức", viewModel.LatestBatch);
+        Assert.Contains("Đã lưu", viewModel.LatestBatch);
         Assert.Equal("Không có lỗi hoặc cảnh báo.", viewModel.IssueSummary);
         Assert.Equal("Chưa có lần phục hồi nào.", viewModel.LatestRestore);
         Assert.DoesNotContain("TEST PERSON", viewModel.LatestBatch);
@@ -362,7 +362,7 @@ public sealed class MainWindowViewModelTests
 
         await viewModel.RefreshAsync();
 
-        Assert.Contains("Restored database from backup newest.rfbackup.", viewModel.LatestRestore);
+        Assert.Contains("Đã phục hồi tệp dữ liệu từ bản sao lưu newest.rfbackup.", viewModel.LatestRestore);
         Assert.DoesNotContain("Old restore.", viewModel.LatestRestore);
     }
 
@@ -374,7 +374,7 @@ public sealed class MainWindowViewModelTests
 
         await viewModel.CreateManualBackupAsync();
 
-        Assert.StartsWith("Đã tạo backup thủ công: ", viewModel.StatusMessage);
+        Assert.StartsWith("Đã tạo bản sao lưu thủ công: ", viewModel.StatusMessage);
         Assert.Single(viewModel.Backups);
         Assert.Equal("MANUAL", viewModel.Backups.Single().Type);
         Assert.Equal("Toàn vẹn", viewModel.Backups.Single().IntegrityStatus);
@@ -432,7 +432,7 @@ public sealed class MainWindowViewModelTests
         await viewModel.RestoreSelectedBackupAsync();
 
         database.Context.ChangeTracker.Clear();
-        Assert.Equal("Đã phục hồi database từ backup.", viewModel.StatusMessage);
+        Assert.Equal("Đã phục hồi tệp dữ liệu từ bản sao lưu.", viewModel.StatusMessage);
         Assert.Equal("ORIGINAL", database.Context.QuanNhan.Single().FullName);
     }
 
@@ -446,14 +446,14 @@ public sealed class MainWindowViewModelTests
         await viewModel.ReviewImportAsync();
         database.Context.ChangeTracker.Clear();
 
-        Assert.Equal("Đã rà soát template. Chưa commit dữ liệu.", viewModel.StatusMessage);
+        Assert.Equal("Đã rà soát mẫu chính thức. Dữ liệu đang chờ lưu.", viewModel.StatusMessage);
         Assert.Equal(0, await database.Context.QuanNhan.CountAsync());
         Assert.Equal("PENDING", (await database.Context.ImportBatches.SingleAsync()).Status);
 
         await viewModel.CommitLatestTemplateBatchAsync();
         database.Context.ChangeTracker.Clear();
 
-        Assert.Equal("Đã commit lô template chính thức.", viewModel.StatusMessage);
+        Assert.Equal("Đã lưu lô mẫu chính thức.", viewModel.StatusMessage);
         Assert.Equal("IMPORTED", (await database.Context.ImportBatches.SingleAsync()).Status);
         Assert.Equal(285, await database.Context.QuanNhan.CountAsync());
         Assert.Contains(viewModel.Backups, backup => backup.Type == "BEFORE_IMPORT");
@@ -475,7 +475,7 @@ public sealed class MainWindowViewModelTests
         await viewModel.CommitLatestTemplateBatchAsync();
         database.Context.ChangeTracker.Clear();
 
-        Assert.Equal("Không có lô template chính thức đang chờ commit.", viewModel.StatusMessage);
+        Assert.Equal("Không có lô mẫu chính thức đang chờ lưu.", viewModel.StatusMessage);
         Assert.Equal("PENDING", (await database.Context.ImportBatches.SingleAsync()).Status);
     }
 
@@ -613,7 +613,7 @@ public sealed class MainWindowViewModelTests
         await viewModel.CommitLatestLegacyBatchAsync();
         database.Context.ChangeTracker.Clear();
 
-        Assert.Equal("Đã commit lô Excel khác mẫu.", viewModel.StatusMessage);
+        Assert.Equal("Đã lưu lô Excel khác mẫu.", viewModel.StatusMessage);
         Assert.Single(await database.Context.QuanNhan.ToListAsync());
     }
 
@@ -630,7 +630,7 @@ public sealed class MainWindowViewModelTests
         {
             await viewModel.RunOcrAsync();
 
-            Assert.Contains("OCR xong 1 dòng nháp", viewModel.StatusMessage);
+            Assert.Contains("Đã đọc 1 dòng nháp", viewModel.StatusMessage);
             Assert.Single(viewModel.LegacyRows);
             Assert.Contains("Trang 1", viewModel.OcrSourceText);
 
@@ -645,7 +645,7 @@ public sealed class MainWindowViewModelTests
             await viewModel.CommitLatestOcrBatchAsync();
             database.Context.ChangeTracker.Clear();
 
-            Assert.Equal("Đã commit lô OCR.", viewModel.StatusMessage);
+            Assert.Equal("Đã lưu lô dữ liệu scan/PDF/ảnh.", viewModel.StatusMessage);
             var person = await database.Context.QuanNhan.SingleAsync();
             Assert.Equal("Nguyen Van A", person.FullName);
             using var document = JsonDocument.Parse(person.SourceRawJson!);
@@ -677,7 +677,7 @@ public sealed class MainWindowViewModelTests
         {
             await viewModel.RunOcrAsync();
 
-            Assert.Contains("OCR lỗi", viewModel.StatusMessage);
+            Assert.Contains("Không đọc được file", viewModel.StatusMessage);
             Assert.Empty(viewModel.LegacyRows);
             Assert.Equal(0, await database.Context.ImportBatches.CountAsync());
             Assert.False(viewModel.StageOcrCommand.CanExecute(null));
@@ -743,7 +743,7 @@ public sealed class MainWindowViewModelTests
 
         await viewModel.ExportAsync();
 
-        Assert.Equal("Đã xuất 1 hồ sơ vào template chính thức.", viewModel.StatusMessage);
+        Assert.Equal("Đã xuất 1 hồ sơ vào mẫu chính thức.", viewModel.StatusMessage);
         Assert.True(OfficialTemplateDetector.IsOfficialTemplate(viewModel.ExportPath));
         File.Delete(viewModel.ExportPath);
         File.Delete(viewModel.LegacyWorkbookPath);
@@ -751,7 +751,7 @@ public sealed class MainWindowViewModelTests
 
     private static async Task WaitForPreflightAsync(MainWindowViewModel viewModel)
     {
-        for (var i = 0; i < 50 && viewModel.RestorePreflightStatus == "Đang kiểm tra backup..."; i++)
+        for (var i = 0; i < 50 && viewModel.RestorePreflightStatus == "Đang kiểm tra bản sao lưu..."; i++)
         {
             await Task.Delay(20);
         }

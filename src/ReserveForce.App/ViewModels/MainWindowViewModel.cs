@@ -102,7 +102,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     private string exportTemplatePath = "QNDB_đợt_2_final.xlsx";
 
     [ObservableProperty]
-    private string statusMessage = "Sẵn sàng nhập template chính thức hoặc Excel khác mẫu.";
+    private string statusMessage = "Sẵn sàng. Mở tệp dữ liệu, tra cứu hồ sơ hoặc nhập dữ liệu mới.";
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ImportCommand))]
@@ -165,7 +165,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     private bool selectedBackupCanRestore;
 
     [ObservableProperty]
-    private string restorePreflightStatus = "Chọn một backup để kiểm tra restore.";
+    private string restorePreflightStatus = "Chọn một bản sao lưu để kiểm tra trước khi phục hồi.";
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(SavePersonCommand))]
@@ -251,7 +251,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     private void UseNewDatabase()
     {
         DatabasePath = Path.Combine("data", $"qndb-showcase-{DateTimeOffset.Now:yyyyMMdd-HHmmss}.db");
-        StatusMessage = "Đã chọn database mới. Nhập passphrase rồi rà soát hoặc nhập template.";
+        StatusMessage = "Đã chọn tệp dữ liệu mới. Nhập mật khẩu dữ liệu rồi rà soát hoặc nhập dữ liệu.";
         PersonnelCount = 0;
         BatchCount = 0;
         BackupCount = 0;
@@ -282,7 +282,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         }
 
         IsBusy = true;
-        StatusMessage = "Đang nhập template chính thức...";
+        StatusMessage = "Đang nhập mẫu chính thức...";
 
         try
         {
@@ -292,7 +292,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
             var backupDirectory = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(DatabasePath))!, "backups");
             await new OfficialTemplateImportPipeline(dbContext, backupDirectory).RunAsync(WorkbookPath);
             await RefreshAsync();
-            StatusMessage = "Nhập template chính thức hoàn tất.";
+            StatusMessage = "Đã nhập mẫu chính thức.";
         }
         catch (Exception ex)
         {
@@ -314,7 +314,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         }
 
         IsBusy = true;
-        StatusMessage = "Đang rà soát template chính thức...";
+        StatusMessage = "Đang rà soát mẫu chính thức...";
 
         try
         {
@@ -322,7 +322,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
             await EnsureDatabaseReadyAsync(dbContext);
             await new OfficialTemplateImportPipeline(dbContext, BackupDirectory()).StageForReviewAsync(WorkbookPath);
             await RefreshAsync();
-            StatusMessage = "Đã rà soát template. Chưa commit dữ liệu.";
+            StatusMessage = "Đã rà soát mẫu chính thức. Dữ liệu đang chờ lưu.";
         }
         catch (Exception ex)
         {
@@ -349,11 +349,11 @@ public sealed partial class MainWindowViewModel : ViewModelBase
             var service = new LegacyExcelIntakeService(dbContext);
             var analysis = service.Analyze(LegacyWorkbookPath, string.IsNullOrWhiteSpace(LegacySelectedSheet) ? null : LegacySelectedSheet);
             ApplyLegacyAnalysis(analysis);
-            StatusMessage = $"Đã dò sheet {analysis.SelectedSheet}, header dòng {analysis.HeaderRow}. Kiểm tra mapping trước khi nạp dòng.";
+            StatusMessage = $"Đã nhận diện trang tính {analysis.SelectedSheet}, dòng tiêu đề {analysis.HeaderRow}. Kiểm tra cột trước khi nạp dòng.";
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Không dò được Excel khác mẫu: {ex.Message}";
+            StatusMessage = $"Không nhận diện được Excel khác mẫu: {ex.Message}";
         }
 
         return Task.CompletedTask;
@@ -374,7 +374,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
             }
 
             draftRowsSourceType = "LEGACY_EXCEL";
-            StatusMessage = $"Đã nạp {LegacyRows.Count} dòng nháp từ Excel khác mẫu. Có thể sửa trước khi import khác mẫu.";
+            StatusMessage = $"Đã nạp {LegacyRows.Count} dòng nháp từ Excel khác mẫu. Có thể sửa trước khi đưa vào rà soát.";
             StageLegacyExcelCommand.NotifyCanExecuteChanged();
             StageOcrCommand.NotifyCanExecuteChanged();
         }
@@ -390,7 +390,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     public async Task StageLegacyExcelAsync()
     {
         IsBusy = true;
-        StatusMessage = "Đang import Excel khác mẫu...";
+        StatusMessage = "Đang đưa Excel khác mẫu vào danh sách rà soát...";
 
         try
         {
@@ -402,11 +402,11 @@ public sealed partial class MainWindowViewModel : ViewModelBase
                 LegacyRows.Select(row => row.ToDraftRow()));
             ImportWarningsReviewed = false;
             await RefreshAsync();
-            StatusMessage = $"Đã import Excel khác mẫu vào lô rà soát: {batch.TotalRows} dòng, {batch.WarningRows} cảnh báo, {batch.ConflictRows} nghi trùng.";
+            StatusMessage = $"Đã đưa Excel khác mẫu vào lô rà soát: {batch.TotalRows} dòng, {batch.WarningRows} cảnh báo, {batch.ConflictRows} nghi trùng.";
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Không import được Excel khác mẫu: {ex.Message}";
+            StatusMessage = $"Không đưa được Excel khác mẫu vào rà soát: {ex.Message}";
         }
         finally
         {
@@ -425,7 +425,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         }
 
         IsBusy = true;
-        StatusMessage = "Đang OCR file scan/PDF/ảnh...";
+        StatusMessage = "Đang đọc file scan/PDF/ảnh...";
 
         try
         {
@@ -434,7 +434,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
             {
                 ClearOcrDraftRows();
                 OcrSourceText = string.Join("; ", response.Errors);
-                StatusMessage = $"OCR lỗi: {response.ErrorMessage}";
+                StatusMessage = $"Không đọc được file: {response.ErrorMessage}";
                 StageOcrCommand.NotifyCanExecuteChanged();
                 return;
             }
@@ -442,8 +442,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase
             if (response.DraftRows.Count > 200)
             {
                 ClearOcrDraftRows();
-                OcrSourceText = "OCR vượt giới hạn 200 dòng.";
-                StatusMessage = "OCR vượt giới hạn 200 dòng. Hãy tách file nhỏ hơn.";
+                OcrSourceText = "Kết quả đọc file vượt giới hạn 200 dòng.";
+                StatusMessage = "Kết quả đọc file vượt giới hạn 200 dòng. Hãy tách file nhỏ hơn.";
                 StageOcrCommand.NotifyCanExecuteChanged();
                 return;
             }
@@ -460,7 +460,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
             OcrSourceText = string.Join(
                 Environment.NewLine + Environment.NewLine,
                 response.Pages.Select(page => $"Trang {page.PageNumber}: {page.PlainText}").Where(text => !string.IsNullOrWhiteSpace(text)));
-            StatusMessage = $"OCR xong {LegacyRows.Count} dòng nháp. Kiểm tra/sửa trước khi import OCR.";
+            StatusMessage = $"Đã đọc {LegacyRows.Count} dòng nháp. Kiểm tra/sửa trước khi đưa vào rà soát.";
             StageOcrCommand.NotifyCanExecuteChanged();
             StageLegacyExcelCommand.NotifyCanExecuteChanged();
         }
@@ -468,7 +468,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         {
             ClearOcrDraftRows();
             OcrSourceText = ex.Message;
-            StatusMessage = $"Không OCR được file: {ex.Message}";
+            StatusMessage = $"Không đọc được file: {ex.Message}";
             StageOcrCommand.NotifyCanExecuteChanged();
         }
         finally
@@ -482,12 +482,12 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     {
         if (latestOcrResponse is null)
         {
-            StatusMessage = "Chưa có kết quả OCR để import.";
+            StatusMessage = "Chưa có kết quả đọc file để đưa vào rà soát.";
             return;
         }
 
         IsBusy = true;
-        StatusMessage = "Đang import OCR vào lô rà soát...";
+        StatusMessage = "Đang đưa kết quả đọc file vào danh sách rà soát...";
 
         try
         {
@@ -499,11 +499,11 @@ public sealed partial class MainWindowViewModel : ViewModelBase
                 LegacyRows.Select(row => row.ToDraftRow()));
             ImportWarningsReviewed = false;
             await RefreshAsync();
-            StatusMessage = $"Đã import OCR vào lô rà soát: {batch.TotalRows} dòng, {batch.WarningRows} cảnh báo, {batch.ConflictRows} nghi trùng.";
+            StatusMessage = $"Đã đưa kết quả đọc file vào lô rà soát: {batch.TotalRows} dòng, {batch.WarningRows} cảnh báo, {batch.ConflictRows} nghi trùng.";
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Không import được OCR: {ex.Message}";
+            StatusMessage = $"Không đưa được kết quả đọc file vào rà soát: {ex.Message}";
         }
         finally
         {
@@ -526,13 +526,13 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     [RelayCommand(CanExecute = nameof(CanCommitLatestReviewedBatch))]
     public async Task CommitLatestReviewedBatchAsync()
     {
-        await CommitLatestReviewedBatchAsync(null, "import");
+        await CommitLatestReviewedBatchAsync(null, "dữ liệu nhập");
     }
 
     [RelayCommand(CanExecute = nameof(CanCommitLatestReviewedBatch))]
     public async Task CommitLatestTemplateBatchAsync()
     {
-        await CommitLatestReviewedBatchAsync("OFFICIAL_TEMPLATE", "template chính thức");
+        await CommitLatestReviewedBatchAsync("OFFICIAL_TEMPLATE", "mẫu chính thức");
     }
 
     [RelayCommand(CanExecute = nameof(CanCommitLatestReviewedBatch))]
@@ -544,13 +544,13 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     [RelayCommand(CanExecute = nameof(CanCommitLatestReviewedBatch))]
     public async Task CommitLatestOcrBatchAsync()
     {
-        await CommitLatestReviewedBatchAsync("OCR", "OCR");
+        await CommitLatestReviewedBatchAsync("OCR", "dữ liệu scan/PDF/ảnh");
     }
 
     private async Task CommitLatestReviewedBatchAsync(string? sourceType, string label)
     {
         IsBusy = true;
-        StatusMessage = $"Đang commit lô {label}...";
+        StatusMessage = $"Đang lưu lô {label}...";
 
         try
         {
@@ -563,7 +563,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
                 .FirstOrDefault();
             if (batch is null)
             {
-                StatusMessage = $"Không có lô {label} đang chờ commit.";
+                StatusMessage = $"Không có lô {label} đang chờ lưu.";
                 return;
             }
 
@@ -571,18 +571,18 @@ public sealed partial class MainWindowViewModel : ViewModelBase
                 batch.WarningRows > 0 &&
                 !ImportWarningsReviewed)
             {
-                StatusMessage = $"{label} còn cảnh báo. Đánh dấu đã xem cảnh báo trước khi commit.";
+                StatusMessage = $"{label} còn cảnh báo. Đánh dấu đã xem cảnh báo trước khi lưu.";
                 return;
             }
 
             await new OfficialTemplateImportPipeline(dbContext, BackupDirectory()).CommitReviewedAsync(batch.Id);
             ImportWarningsReviewed = false;
             await RefreshAsync();
-            StatusMessage = $"Đã commit lô {label}.";
+            StatusMessage = $"Đã lưu lô {label}.";
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Không commit được lô {label}: {ex.Message}";
+            StatusMessage = $"Không lưu được lô {label}: {ex.Message}";
         }
         finally
         {
@@ -595,12 +595,12 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     {
         if (!File.Exists(ExportTemplatePath))
         {
-            StatusMessage = "Không tìm thấy file template để xuất.";
+            StatusMessage = "Không tìm thấy file mẫu để xuất.";
             return;
         }
 
         IsBusy = true;
-        StatusMessage = "Đang xuất template chính thức...";
+        StatusMessage = "Đang xuất theo mẫu chính thức...";
 
         try
         {
@@ -611,12 +611,12 @@ public sealed partial class MainWindowViewModel : ViewModelBase
             var count = await new OfficialTemplateExporter(dbContext)
                 .ExportAsync(ExportTemplatePath, ExportPath, overwrite: true);
             StatusMessage = missingCitizenIdCount == 0
-                ? $"Đã xuất {count} hồ sơ vào template chính thức."
+                ? $"Đã xuất {count} hồ sơ vào mẫu chính thức."
                 : $"Đã xuất {count} hồ sơ. Cảnh báo: {missingCitizenIdCount} hồ sơ thiếu CCCD được xuất trống.";
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Không xuất được template: {ex.Message}";
+            StatusMessage = $"Không xuất được mẫu: {ex.Message}";
         }
         finally
         {
@@ -628,7 +628,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     public async Task CreateManualBackupAsync()
     {
         IsBusy = true;
-        StatusMessage = "Đang tạo backup thủ công...";
+        StatusMessage = "Đang tạo bản sao lưu thủ công...";
 
         try
         {
@@ -636,11 +636,11 @@ public sealed partial class MainWindowViewModel : ViewModelBase
             await EnsureDatabaseReadyAsync(dbContext);
             var backup = await new ManualBackupService(dbContext, BackupDirectory()).CreateAsync();
             await RefreshAsync();
-            StatusMessage = $"Đã tạo backup thủ công: {backup.BackupFileName}.";
+            StatusMessage = $"Đã tạo bản sao lưu thủ công: {backup.BackupFileName}.";
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Không tạo được backup: {ex.Message}";
+            StatusMessage = $"Không tạo được bản sao lưu: {ex.Message}";
         }
         finally
         {
@@ -657,7 +657,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         }
 
         IsBusy = true;
-        StatusMessage = "Đang phục hồi từ backup...";
+        StatusMessage = "Đang phục hồi từ bản sao lưu...";
 
         try
         {
@@ -667,12 +667,12 @@ public sealed partial class MainWindowViewModel : ViewModelBase
             RestoreConfirmed = false;
             await RefreshAsync();
             StatusMessage = result.Restored
-                ? "Đã phục hồi database từ backup."
+                ? "Đã phục hồi tệp dữ liệu từ bản sao lưu."
                 : $"Không thể phục hồi: {LabelBackupStatus(result.Status)}.";
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Không phục hồi được backup: {ex.Message}";
+            StatusMessage = $"Không phục hồi được bản sao lưu: {ex.Message}";
         }
         finally
         {
@@ -700,7 +700,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
                 .FirstOrDefault();
             LatestBatch = latest is null
                 ? "Chưa có dữ liệu"
-                : $"{LabelImportSource(latest.SourceType)} | {latest.Status}: tạo {latest.SuccessRows}, bỏ qua {latest.SkippedRows}, lỗi {latest.ErrorRows}";
+                : $"{LabelImportSource(latest.SourceType)} | {LabelBatchStatus(latest.Status)}: tạo {latest.SuccessRows}, bỏ qua {latest.SkippedRows}, lỗi {latest.ErrorRows}";
             IssueSummary = latest is null
                 ? "Chưa có kết quả rà soát."
                 : await BuildIssueSummaryAsync(dbContext, latest.Id);
@@ -727,7 +727,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Không đọc được database: {ex.Message}";
+            StatusMessage = $"Không đọc được tệp dữ liệu: {ex.Message}";
         }
         finally
         {
@@ -862,7 +862,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         {
             if (!File.Exists(ExportTemplatePath))
             {
-                StatusMessage = "Không tìm thấy template chính thức để nạp cột.";
+                StatusMessage = "Không tìm thấy mẫu chính thức để nạp cột.";
                 return Task.CompletedTask;
             }
 
@@ -879,11 +879,11 @@ public sealed partial class MainWindowViewModel : ViewModelBase
                     string.Empty));
             }
 
-            StatusMessage = $"Đã nạp {ManualTemplateFields.Count} trường từ template.";
+            StatusMessage = $"Đã nạp {ManualTemplateFields.Count} trường từ mẫu.";
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Không nạp được cột template: {ex.Message}";
+            StatusMessage = $"Không nạp được cột mẫu: {ex.Message}";
         }
 
         return Task.CompletedTask;
@@ -952,8 +952,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     {
         SelectedBackupCanRestore = false;
         RestorePreflightStatus = backup is null
-            ? "Chọn một backup để kiểm tra restore."
-            : "Đang kiểm tra backup...";
+            ? "Chọn một bản sao lưu để kiểm tra trước khi phục hồi."
+            : "Đang kiểm tra bản sao lưu...";
 
         if (backup is null)
         {
@@ -972,12 +972,12 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
             SelectedBackupCanRestore = result.CanRestore;
             RestorePreflightStatus = result.CanRestore
-                ? "Backup đạt kiểm tra restore."
-                : $"Không thể restore: {LabelBackupStatus(result.Status)}.";
+                ? "Bản sao lưu đạt kiểm tra phục hồi."
+                : $"Không thể phục hồi: {LabelBackupStatus(result.Status)}.";
         }
         catch (Exception ex)
         {
-            RestorePreflightStatus = $"Không kiểm tra được backup: {ex.Message}";
+            RestorePreflightStatus = $"Không kiểm tra được bản sao lưu: {ex.Message}";
         }
     }
 
@@ -1238,7 +1238,21 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
         return restore is null
             ? "Chưa có lần phục hồi nào."
-            : $"{restore.CreatedAt.ToLocalTime():yyyy-MM-dd HH:mm}: {restore.Summary}";
+            : $"{restore.CreatedAt.ToLocalTime():yyyy-MM-dd HH:mm}: {LabelRestoreSummary(restore.Summary)}";
+    }
+
+    private static string LabelRestoreSummary(string? summary)
+    {
+        const string restoredPrefix = "Restored database from backup ";
+        if (summary is not null &&
+            summary.StartsWith(restoredPrefix, StringComparison.Ordinal) &&
+            summary.EndsWith(".", StringComparison.Ordinal))
+        {
+            var fileName = summary[restoredPrefix.Length..^1];
+            return $"Đã phục hồi tệp dữ liệu từ bản sao lưu {fileName}.";
+        }
+
+        return summary ?? string.Empty;
     }
 
     private static string Label(string issueCode)
@@ -1249,7 +1263,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
             "INVALID_CCCD" => "CCCD sai định dạng",
             "MISSING_CCCD" => "Thiếu CCCD",
             "MISSING_FULL_NAME" => "Thiếu họ tên",
-            "OCR_WARNING" => "Cảnh báo OCR",
+            "OCR_WARNING" => "Cảnh báo đọc file",
             _ => issueCode
         };
     }
@@ -1258,10 +1272,21 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     {
         return sourceType switch
         {
-            "OFFICIAL_TEMPLATE" => "Template chính thức",
+            "OFFICIAL_TEMPLATE" => "Mẫu chính thức",
             "LEGACY_EXCEL" => "Excel khác mẫu",
-            "OCR" => "OCR scan/PDF/ảnh",
+            "OCR" => "Scan/PDF/ảnh",
             _ => sourceType
+        };
+    }
+
+    private static string LabelBatchStatus(string status)
+    {
+        return status switch
+        {
+            "PENDING" => "Chờ lưu",
+            "IMPORTED" => "Đã lưu",
+            "FAILED" => "Có lỗi",
+            _ => status
         };
     }
 
@@ -1276,7 +1301,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
             "OK" => "Toàn vẹn",
             "MISSING_FILE" => "Thiếu file",
             "HASH_MISMATCH" => "Sai mã kiểm tra",
-            "INVALID_SQLITE" => "Không phải SQLite hợp lệ",
+            "INVALID_SQLITE" => "Không phải tệp dữ liệu hợp lệ",
             "RESTORED" => "Đã phục hồi",
             _ => status
         };
