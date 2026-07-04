@@ -293,7 +293,7 @@
                         </Border>
 
                         <Border Grid.Row="1" Classes="card">
-                            <Grid RowDefinitions="Auto,Auto,*,Auto,Auto" RowSpacing="10">
+                            <Grid RowDefinitions="Auto,Auto,Auto,*,Auto,Auto" RowSpacing="10">
                                 <TextBlock Text="Danh sách quân nhân"
                                            FontSize="18"
                                            FontWeight="SemiBold"
@@ -301,10 +301,13 @@
                                 <TextBox Grid.Row="1"
                                          PlaceholderText="Tìm theo họ tên hoặc 4 số cuối CCCD"
                                          Text="{Binding PersonnelSearch}"/>
-                                <CheckBox Grid.Row="2" IsChecked="{Binding ShowMissingCitizenIdOnly}">
-                                    <TextBlock Text="Chỉ hồ sơ thiếu CCCD"/>
-                                </CheckBox>
-                                <Panel Grid.Row="2" Margin="0,36,0,0">
+                                <Grid Grid.Row="2" ColumnDefinitions="80,180" ColumnSpacing="10">
+                                    <TextBlock Text="CCCD" Classes="label" VerticalAlignment="Center"/>
+                                    <ComboBox Grid.Column="1"
+                                              ItemsSource="{Binding CitizenIdFilters}"
+                                              SelectedItem="{Binding SelectedCitizenIdFilter}"/>
+                                </Grid>
+                                <Panel Grid.Row="3">
                                     <TextBlock IsVisible="{Binding HasNoPeople}"
                                                Text="{Binding PeopleEmptyMessage}"
                                                Foreground="#526070"
@@ -329,7 +332,7 @@
                                         </ListBox.ItemTemplate>
                                     </ListBox>
                                 </Panel>
-                                <Border Grid.Row="3"
+                                <Border Grid.Row="4"
                                         Background="#F5F7FA"
                                         BorderBrush="#D6DEE8"
                                         BorderThickness="1"
@@ -380,7 +383,7 @@
                                         </ListBox>
                                     </Grid>
                                 </Border>
-                                <Grid Grid.Row="4" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="8">
+                                <Grid Grid.Row="5" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="8">
                                     <Grid ColumnDefinitions="100,*" ColumnSpacing="10">
                                         <TextBlock Text="Họ tên" Classes="label" VerticalAlignment="Center"/>
                                         <TextBox Grid.Column="1" Text="{Binding PersonName}"/>

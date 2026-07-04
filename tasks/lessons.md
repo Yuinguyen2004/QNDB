@@ -16,3 +16,4 @@
 - Any UI that turns a selected personnel row into edit mode must expose an obvious clear-selection path back to create mode.
 - If the app can create a local database file, it must also remember the last database path and provide an explicit open-existing-file picker; never persist the passphrase.
 - Manual personnel entry should reuse official template metadata and `source_raw_json`; avoid adding separate DB columns unless fields need querying.
+- In Avalonia Grid layouts, do not put a control and its content list in the same row with margin spacing; give filters and lists separate rows to avoid overlap under different font/scale settings.

@@ -618,7 +618,7 @@ public sealed class MainWindowViewModelTests
     }
 
     [Fact]
-    public async Task MissingCitizenIdFilterShowsOnlyIncompletePeople()
+    public async Task CitizenIdFilterShowsMissingAndPresentPeople()
     {
         await using var database = await SqliteTestDatabase.CreateAsync(TestPassphrase);
         database.Context.QuanNhan.Add(Person("MISSING CCCD"));
@@ -627,11 +627,17 @@ public sealed class MainWindowViewModelTests
         var viewModel = ViewModelFor(database);
 
         await viewModel.RefreshAsync();
-        viewModel.ShowMissingCitizenIdOnly = true;
+        viewModel.SelectedCitizenIdFilter = "Thiếu CCCD";
         await WaitForPeopleAsync(viewModel, "MISSING CCCD");
 
         Assert.Single(viewModel.People);
         Assert.Equal("MISSING CCCD", viewModel.People.Single().FullName);
+
+        viewModel.SelectedCitizenIdFilter = "Có CCCD";
+        await WaitForPeopleAsync(viewModel, "HAS CCCD");
+
+        Assert.Single(viewModel.People);
+        Assert.Equal("HAS CCCD", viewModel.People.Single().FullName);
     }
 
     [OfficialWorkbookFact]

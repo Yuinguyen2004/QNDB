@@ -178,7 +178,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     private bool importWarningsReviewed;
 
     [ObservableProperty]
-    private bool showMissingCitizenIdOnly;
+    private string selectedCitizenIdFilter = AllCitizenIdFilter;
 
     [ObservableProperty]
     private string legacySelectedSheet = string.Empty;
@@ -218,6 +218,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     public ObservableCollection<BackupListItem> Backups { get; } = [];
     public ObservableCollection<PersonnelPreviewItem> People { get; } = [];
     public ObservableCollection<ManualTemplateFieldItem> ManualTemplateFields { get; } = [];
+    public ObservableCollection<string> CitizenIdFilters { get; } = [AllCitizenIdFilter, MissingCitizenIdFilter, PresentCitizenIdFilter];
     public ObservableCollection<string> LegacySheets { get; } = [];
     public ObservableCollection<LegacyColumnOption> LegacyColumns { get; } = [];
     public ObservableCollection<LegacyDraftRowItem> LegacyRows { get; } = [];
@@ -625,7 +626,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         _ = RefreshPeopleForSearchAsync();
     }
 
-    partial void OnShowMissingCitizenIdOnlyChanged(bool value)
+    partial void OnSelectedCitizenIdFilterChanged(string value)
     {
         _ = RefreshPeopleForSearchAsync();
     }
@@ -649,7 +650,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     {
         var people = await new PersonnelListQuery(dbContext).ListFirstAsync(
             searchTerm: searchTerm,
-            missingCitizenIdOnly: ShowMissingCitizenIdOnly);
+            missingCitizenIdOnly: SelectedCitizenIdFilter == MissingCitizenIdFilter,
+            citizenIdOnly: SelectedCitizenIdFilter == PresentCitizenIdFilter);
         if (PersonnelSearch != searchTerm)
         {
             return;
@@ -1085,6 +1087,10 @@ public sealed partial class MainWindowViewModel : ViewModelBase
             _ => sourceType
         };
     }
+
+    private const string AllCitizenIdFilter = "Tất cả";
+    private const string MissingCitizenIdFilter = "Thiếu CCCD";
+    private const string PresentCitizenIdFilter = "Có CCCD";
 
     private static string LabelBackupStatus(string status)
     {

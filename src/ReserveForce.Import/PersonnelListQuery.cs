@@ -10,13 +10,14 @@ public sealed class PersonnelListQuery(ReserveForceDbContext dbContext)
         string? searchTerm,
         CancellationToken cancellationToken)
     {
-        return ListFirstAsync(limit, searchTerm, missingCitizenIdOnly: false, cancellationToken);
+        return ListFirstAsync(limit, searchTerm, missingCitizenIdOnly: false, citizenIdOnly: false, cancellationToken);
     }
 
     public async Task<IReadOnlyList<PersonnelListItem>> ListFirstAsync(
         int limit = 50,
         string? searchTerm = null,
         bool missingCitizenIdOnly = false,
+        bool citizenIdOnly = false,
         CancellationToken cancellationToken = default)
     {
         var people = await dbContext.QuanNhan
@@ -45,6 +46,12 @@ public sealed class PersonnelListQuery(ReserveForceDbContext dbContext)
         {
             people = people
                 .Where(person => string.IsNullOrWhiteSpace(person.CitizenId))
+                .ToList();
+        }
+        else if (citizenIdOnly)
+        {
+            people = people
+                .Where(person => !string.IsNullOrWhiteSpace(person.CitizenId))
                 .ToList();
         }
 
