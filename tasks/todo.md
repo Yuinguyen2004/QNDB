@@ -2,14 +2,23 @@
 
 ## OCR Dataset Prep Script
 
-- [ ] Commit the current PaddleOCR lab setup checkpoint before adding dataset prep code.
-- [ ] Add a local PDF-to-field-crop dataset prep script under `tools/ocr-paddle/`.
-- [ ] Document the script usage and ignored output locations.
-- [ ] Run syntax checks and a small local dry run without printing raw field values.
+- [x] Commit the current PaddleOCR lab setup checkpoint before adding dataset prep code.
+- [x] Add a local PDF-to-field-crop dataset prep script under `tools/ocr-paddle/`.
+- [x] Document the script usage and ignored output locations.
+- [x] Run syntax checks and a small local dry run without printing raw field values.
 
 Review:
 
-- Pending.
+- Checkpoint commit created: `9bad165 Add PaddleOCR lab checkpoint`.
+- Added `tools/ocr-paddle/prepare_dataset.py` for local fixed-field crop prep.
+- Script defaults to `data/training/`, writes ignored runs under
+  `tools/ocr-paddle/data/prep/<run-id>/`, and uses doc ids instead of source
+  filenames in crop names.
+- Current crop set is intentionally page 1 only. Add page 2 boxes after page 1
+  crop QA is accepted.
+- Validation passed: `py_compile`, script `--self-test`, `git diff --check`,
+  and a 2-PDF dry run produced 2 page images, 36 field crops, a review manifest,
+  and a contact sheet without printing source filenames or OCR field values.
 
 ## Hugging Face Skill Routing For OCR
 
