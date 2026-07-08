@@ -44,9 +44,17 @@ Run the local recognition baseline over the latest prepared run:
 .ocr-paddle-venv/bin/python tools/ocr-paddle/baseline_recognize.py
 ```
 
+Run the numeric-tuned profile for date/CCCD crops:
+
+```bash
+.ocr-paddle-venv/bin/python tools/ocr-paddle/baseline_recognize.py --numeric-tuned
+```
+
 It writes `paddle_baseline_predictions.local.csv` and
-`paddle_baseline_summary.csv` into the ignored run folder. The terminal output
-contains aggregate counts and scores only.
+`paddle_baseline_summary.csv` into the ignored run folder. With
+`--numeric-tuned`, it writes `paddle_numeric_tuned_predictions.local.csv` and
+`paddle_numeric_tuned_summary.csv`. The terminal output contains aggregate
+counts and scores only.
 
 ## Scope
 

@@ -1,5 +1,34 @@
 # Todo
 
+## OCR Numeric Crop Tightening
+
+- [x] Evaluate page 1 crop boxes for `birth_day`, `birth_month`, `birth_year`,
+  and `citizen_id`.
+- [x] Keep the existing crop boxes where tighter boxes reduced recognition.
+- [x] Add a numeric-tuned OCR profile for date and CCCD crops.
+- [x] Rerun local PaddleOCR baseline and compare aggregate numeric-shape counts
+  against baseline `10/21`, `4/21`, `1/21`, and `0/21`.
+- [x] Document the result without printing raw source filenames or field values.
+
+Review:
+
+- Tighter static boxes were tested for `birth_day`, `birth_month`,
+  `birth_year`, and `citizen_id`; they reduced recognition, so the committed
+  crop boxes remain unchanged.
+- Added `--numeric-tuned` to `tools/ocr-paddle/baseline_recognize.py`.
+  It keeps the default baseline unchanged and uses field-specific mobile OCR
+  settings only when requested.
+- Numeric-tuned result on the same 20-PDF run:
+  `birth_day` improved from 10/21 to 12/21, `birth_month` improved from 4/21
+  to 7/21, and `citizen_id` improved from 0/21 to 6/21.
+- `birth_year` stayed at 1/21 after testing tighter boxes, alternate input
+  widths, alternate PaddleOCR mobile recognizers, server recognizer, OCR
+  ensemble, and Tesseract digit-only preprocessing.
+- Decision: the current lightweight recognizers can improve day/month/CCCD
+  without new app integration, but handwritten birth year needs a labeled
+  fine-tune or a different handwriting recognizer. Do not force narrower boxes
+  for year because they lose signal.
+
 ## OCR Crop QA And Baseline
 
 - [x] Generate a 20-PDF local crop QA run from `data/training/`.

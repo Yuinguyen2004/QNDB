@@ -16,6 +16,11 @@ ROOT = Path(__file__).resolve().parents[2]
 PREP_ROOT = ROOT / "tools" / "ocr-paddle" / "data" / "prep"
 MODEL_NAME = os.environ.get("OCR_PADDLE_MODEL", "latin_PP-OCRv5_mobile_rec")
 INPUT_WIDTH = int(os.environ.get("OCR_PADDLE_INPUT_WIDTH", "960"))
+NUMERIC_FIELD_CONFIGS = {
+    "birth_day": ("latin_PP-OCRv5_mobile_rec", 640),
+    "birth_month": ("PP-OCRv5_mobile_rec", 320),
+    "citizen_id": ("en_PP-OCRv5_mobile_rec", 320),
+}
 
 os.environ.setdefault("PADDLE_PDX_CACHE_HOME", str(ROOT / "tools" / "ocr-paddle" / "models"))
 os.environ.setdefault("PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK", "True")
@@ -27,6 +32,7 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Run local PaddleOCR recognition over a crop manifest.")
     parser.add_argument("--run", type=Path, default=None, help="Prepared crop run directory. Defaults to latest.")
     parser.add_argument("--limit", type=int, default=0, help="Crop limit. Use 0 for all.")
+    parser.add_argument("--numeric-tuned", action="store_true", help="Use field-specific mobile OCR settings for numeric crops.")
     parser.add_argument("--self-test", action="store_true")
     return parser.parse_args()
 
@@ -55,17 +61,30 @@ def unpack_prediction(item: object) -> tuple[str, float]:
     return str(res.get("rec_text") or ""), float(res.get("rec_score") or 0.0)
 
 
-def recognize(run_dir: Path, limit: int) -> tuple[Path, Path, int]:
-    rows = load_manifest(run_dir, limit)
-    output_path = run_dir / "paddle_baseline_predictions.local.csv"
-    summary_path = run_dir / "paddle_baseline_summary.csv"
+def recognition_config(field: str, numeric_tuned: bool) -> tuple[str, int]:
+    if numeric_tuned and field in NUMERIC_FIELD_CONFIGS:
+        return NUMERIC_FIELD_CONFIGS[field]
+    return MODEL_NAME, INPUT_WIDTH
 
-    recognizer = TextRecognition(model_name=MODEL_NAME, input_shape=(3, 48, INPUT_WIDTH))
+
+def recognize(run_dir: Path, limit: int, numeric_tuned: bool = False) -> tuple[Path, Path, int]:
+    rows = load_manifest(run_dir, limit)
+    profile = "numeric_tuned" if numeric_tuned else "baseline"
+    output_path = run_dir / f"paddle_{profile}_predictions.local.csv"
+    summary_path = run_dir / f"paddle_{profile}_summary.csv"
+
+    recognizers: dict[tuple[str, int], TextRecognition] = {}
     predictions: list[dict[str, str]] = []
 
     try:
         for row in rows:
             crop_path = run_dir / row["crop_path"]
+            model_name, input_width = recognition_config(row["field"], numeric_tuned)
+            key = (model_name, input_width)
+            recognizer = recognizers.get(key)
+            if recognizer is None:
+                recognizer = TextRecognition(model_name=model_name, input_shape=(3, 48, input_width))
+                recognizers[key] = recognizer
             try:
                 result = list(recognizer.predict(str(crop_path)))
                 text, score = unpack_prediction(result[0]) if result else ("", 0.0)
@@ -80,6 +99,8 @@ def recognize(run_dir: Path, limit: int) -> tuple[Path, Path, int]:
                     "side": row["side"],
                     "field": row["field"],
                     "crop_path": row["crop_path"],
+                    "model_name": model_name,
+                    "input_width": str(input_width),
                     "pred_text": text,
                     "rec_score": f"{score:.6f}",
                     "pred_len": str(len(text.strip())),
@@ -87,12 +108,25 @@ def recognize(run_dir: Path, limit: int) -> tuple[Path, Path, int]:
                 }
             )
     finally:
-        recognizer.close()
+        for recognizer in recognizers.values():
+            recognizer.close()
 
     with output_path.open("w", encoding="utf-8", newline="") as handle:
         writer = csv.DictWriter(
             handle,
-            fieldnames=["doc_id", "page", "side", "field", "crop_path", "pred_text", "rec_score", "pred_len", "error"],
+            fieldnames=[
+                "doc_id",
+                "page",
+                "side",
+                "field",
+                "crop_path",
+                "model_name",
+                "input_width",
+                "pred_text",
+                "rec_score",
+                "pred_len",
+                "error",
+            ],
         )
         writer.writeheader()
         writer.writerows(predictions)
@@ -224,10 +258,11 @@ def main() -> None:
         return
 
     run_dir = args.run or latest_run()
-    output_path, summary_path, count = recognize(run_dir, args.limit)
+    output_path, summary_path, count = recognize(run_dir, args.limit, numeric_tuned=args.numeric_tuned)
     elapsed = time.perf_counter() - started
     print_summary(summary_path)
     print(f"OK recognized {count} crop(s) in {elapsed:.1f}s.")
+    print(f"Profile: {'numeric-tuned' if args.numeric_tuned else 'baseline'}")
     print(f"Predictions: {output_path}")
     print("Prediction text is local-only; do not commit or paste it.")
 
