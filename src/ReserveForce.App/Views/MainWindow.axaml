@@ -273,7 +273,7 @@
 
                 <TabItem Header="Nhập dữ liệu">
                     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                        <Grid Margin="0,16,0,0" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="14">
+                        <Grid Margin="0,16,0,0" RowDefinitions="Auto,Auto,Auto" RowSpacing="14">
                             <Border Classes="card">
                                 <Grid RowDefinitions="Auto,Auto,Auto" RowSpacing="10">
                                     <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
@@ -346,30 +346,6 @@
                             </Border>
 
                             <Border Grid.Row="2" Classes="card">
-                                <Grid RowDefinitions="Auto,Auto,Auto" RowSpacing="10">
-                                    <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
-                                        <TextBlock Text="Nhập từ scan/PDF/ảnh" Classes="sectionTitle" VerticalAlignment="Center"/>
-                                        <Button Grid.Column="1" Command="{Binding RunOcrCommand}" Content="Đọc file"/>
-                                        <Button Grid.Column="2" Command="{Binding StageOcrCommand}" Content="Đưa vào rà soát"/>
-                                        <Button Grid.Column="3" Command="{Binding CommitLatestOcrBatchCommand}" Content="Lưu lô đã rà soát"/>
-                                    </Grid>
-                                    <Grid Grid.Row="1" ColumnDefinitions="170,*,Auto" ColumnSpacing="10">
-                                        <TextBlock Text="File scan/PDF/ảnh" Classes="label" VerticalAlignment="Center"/>
-                                        <TextBox Grid.Column="1" Text="{Binding OcrFilePath}"/>
-                                        <Button Grid.Column="2" Content="Chọn file" Click="ChooseOcrFile_Click"/>
-                                    </Grid>
-                                    <Expander Grid.Row="2" Header="Text đọc được từ file">
-                                        <TextBox Text="{Binding OcrSourceText}"
-                                                 AcceptsReturn="True"
-                                                 IsReadOnly="True"
-                                                 MaxHeight="120"
-                                                 Margin="0,10,0,0"
-                                                 PlaceholderText="Text đọc được sẽ hiện ở đây khi có kết quả"/>
-                                    </Expander>
-                                </Grid>
-                            </Border>
-
-                            <Border Grid.Row="3" Classes="card">
                                 <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="8">
                                     <TextBlock Text="Dòng nháp cần rà soát" Classes="sectionTitle"/>
                                     <Grid Grid.Row="1" ColumnDefinitions="46,160,120,90,220,130,120,130,160" ColumnSpacing="8">

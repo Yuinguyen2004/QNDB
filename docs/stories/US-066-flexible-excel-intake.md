@@ -12,7 +12,7 @@ normal
 
 QNDB users can import a legacy Excel workbook whose columns do not match the official QNDB template. The app detects the likely sheet/header/mapping, lets the user correct mapped columns and edit important draft fields, stages the rows for review, warns on missing CCCD, detects soft duplicates by name, birth year/date, and current address, and then commits through the existing backup/audit/import path.
 
-PDF/OCR intake and Windows packaging are out of scope for this story.
+PDF intake and Windows packaging are out of scope for this story.
 
 The UI keeps this path separate from the official-template path: `File nhập template` is for official workbooks, `File khác mẫu` is for legacy workbooks, `Template xuất` is the official workbook used as the export base, and `File xuất` is the output copy.
 

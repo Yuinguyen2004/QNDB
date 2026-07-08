@@ -142,12 +142,9 @@ The main value is reducing manual office work.
 - Web app.
 - Direct integration with higher command systems.
 - Automatic SMS/Zalo messaging.
-- Fully automated OCR pipeline.
 - Voice input.
 - AI agent that updates database without user approval.
 - Full RBAC.
-
-OCR may be added in a later phase. In v1, the app may accept OCR text pasted by the user, but it does not need to perform image-to-text OCR internally.
 
 ---
 
@@ -377,7 +374,6 @@ Supported sources:
 Copied Excel table
 Copied Word text
 Copied PDF text
-OCR text from scanned paper
 Manual notes
 Chat/message text
 ```
@@ -642,7 +638,6 @@ V1 should not prioritize:
 ```text
 Full chatbot over the entire database
 Autonomous database editing
-OCR image recognition
 Voice input
 ```
 
@@ -1060,16 +1055,6 @@ The app must never freeze the UI during import/export/AI tasks.
 - Windows packaging.
 - Documentation.
 
-## Phase 11 — Optional OCR
-
-- OCR text extraction from scanned images.
-- Image preprocessing.
-- OCR confidence review.
-- AI cleanup of OCR text.
-
-OCR is optional and should not block v1.
-
----
 
 ## 21. Acceptance Criteria for v1
 

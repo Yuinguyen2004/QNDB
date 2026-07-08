@@ -13,8 +13,6 @@ namespace ReserveForce.App.ViewModels;
 public sealed partial class MainWindowViewModel : ViewModelBase
 {
     private readonly string recentDatabasePathFile;
-    private readonly IOcrDocumentAnalyzer ocrAnalyzer;
-    private OcrSidecarResponse? latestOcrResponse;
     private string draftRowsSourceType = string.Empty;
 
     public MainWindowViewModel()
@@ -23,14 +21,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     }
 
     public MainWindowViewModel(string recentDatabasePathFile)
-        : this(recentDatabasePathFile, new OcrSidecarProcessAnalyzer())
-    {
-    }
-
-    public MainWindowViewModel(string recentDatabasePathFile, IOcrDocumentAnalyzer ocrAnalyzer)
     {
         this.recentDatabasePathFile = recentDatabasePathFile;
-        this.ocrAnalyzer = ocrAnalyzer;
         var savedPath = ReadRecentDatabasePath(recentDatabasePathFile);
         if (!string.IsNullOrWhiteSpace(savedPath))
         {
@@ -50,11 +42,6 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     private string legacyWorkbookPath = string.Empty;
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(RunOcrCommand))]
-    [NotifyCanExecuteChangedFor(nameof(StageOcrCommand))]
-    private string ocrFilePath = string.Empty;
-
-    [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ImportCommand))]
     [NotifyCanExecuteChangedFor(nameof(ReviewImportCommand))]
     [NotifyCanExecuteChangedFor(nameof(RefreshCommand))]
@@ -63,12 +50,10 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     [NotifyCanExecuteChangedFor(nameof(CommitLatestReviewedBatchCommand))]
     [NotifyCanExecuteChangedFor(nameof(CommitLatestTemplateBatchCommand))]
     [NotifyCanExecuteChangedFor(nameof(CommitLatestLegacyBatchCommand))]
-    [NotifyCanExecuteChangedFor(nameof(CommitLatestOcrBatchCommand))]
     [NotifyCanExecuteChangedFor(nameof(SavePersonCommand))]
     [NotifyCanExecuteChangedFor(nameof(DeleteSelectedPersonCommand))]
     [NotifyCanExecuteChangedFor(nameof(RestorePersonByIdCommand))]
     [NotifyCanExecuteChangedFor(nameof(StageLegacyExcelCommand))]
-    [NotifyCanExecuteChangedFor(nameof(StageOcrCommand))]
     [NotifyCanExecuteChangedFor(nameof(ResolveLegacySoftDuplicatesAsCreateNewCommand))]
     [NotifyCanExecuteChangedFor(nameof(ResolveLegacySoftDuplicatesAsSkipCommand))]
     private string databasePath = "data/qndb-showcase.db";
@@ -82,12 +67,10 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     [NotifyCanExecuteChangedFor(nameof(CommitLatestReviewedBatchCommand))]
     [NotifyCanExecuteChangedFor(nameof(CommitLatestTemplateBatchCommand))]
     [NotifyCanExecuteChangedFor(nameof(CommitLatestLegacyBatchCommand))]
-    [NotifyCanExecuteChangedFor(nameof(CommitLatestOcrBatchCommand))]
     [NotifyCanExecuteChangedFor(nameof(SavePersonCommand))]
     [NotifyCanExecuteChangedFor(nameof(DeleteSelectedPersonCommand))]
     [NotifyCanExecuteChangedFor(nameof(RestorePersonByIdCommand))]
     [NotifyCanExecuteChangedFor(nameof(StageLegacyExcelCommand))]
-    [NotifyCanExecuteChangedFor(nameof(StageOcrCommand))]
     [NotifyCanExecuteChangedFor(nameof(ResolveLegacySoftDuplicatesAsCreateNewCommand))]
     [NotifyCanExecuteChangedFor(nameof(ResolveLegacySoftDuplicatesAsSkipCommand))]
     private string databasePassphrase = string.Empty;
@@ -119,8 +102,6 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     [NotifyCanExecuteChangedFor(nameof(AnalyzeLegacyExcelCommand))]
     [NotifyCanExecuteChangedFor(nameof(LoadLegacyRowsCommand))]
     [NotifyCanExecuteChangedFor(nameof(StageLegacyExcelCommand))]
-    [NotifyCanExecuteChangedFor(nameof(RunOcrCommand))]
-    [NotifyCanExecuteChangedFor(nameof(StageOcrCommand))]
     [NotifyCanExecuteChangedFor(nameof(ResolveLegacySoftDuplicatesAsCreateNewCommand))]
     [NotifyCanExecuteChangedFor(nameof(ResolveLegacySoftDuplicatesAsSkipCommand))]
     private bool isBusy;
@@ -195,11 +176,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(StageLegacyExcelCommand))]
-    [NotifyCanExecuteChangedFor(nameof(StageOcrCommand))]
     private bool importWarningsReviewed;
-
-    [ObservableProperty]
-    private string ocrSourceText = string.Empty;
 
     [ObservableProperty]
     private string selectedCitizenIdFilter = AllCitizenIdFilter;
@@ -376,7 +353,6 @@ public sealed partial class MainWindowViewModel : ViewModelBase
             draftRowsSourceType = "LEGACY_EXCEL";
             StatusMessage = $"Đã nạp {LegacyRows.Count} dòng nháp từ Excel khác mẫu. Có thể sửa trước khi đưa vào rà soát.";
             StageLegacyExcelCommand.NotifyCanExecuteChanged();
-            StageOcrCommand.NotifyCanExecuteChanged();
         }
         catch (Exception ex)
         {
@@ -414,103 +390,6 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         }
     }
 
-    [RelayCommand(CanExecute = nameof(CanRunOcr))]
-    public async Task RunOcrAsync()
-    {
-        if (!File.Exists(OcrFilePath))
-        {
-            ClearOcrDraftRows();
-            StatusMessage = "Không tìm thấy file scan/PDF/ảnh.";
-            return;
-        }
-
-        IsBusy = true;
-        StatusMessage = "Đang đọc file scan/PDF/ảnh...";
-
-        try
-        {
-            var response = await ocrAnalyzer.AnalyzeAsync(new OcrSidecarRequest(OcrFilePath));
-            if (!response.IsOk)
-            {
-                ClearOcrDraftRows();
-                OcrSourceText = string.Join("; ", response.Errors);
-                StatusMessage = $"Không đọc được file: {response.ErrorMessage}";
-                StageOcrCommand.NotifyCanExecuteChanged();
-                return;
-            }
-
-            if (response.DraftRows.Count > 200)
-            {
-                ClearOcrDraftRows();
-                OcrSourceText = "Kết quả đọc file vượt giới hạn 200 dòng.";
-                StatusMessage = "Kết quả đọc file vượt giới hạn 200 dòng. Hãy tách file nhỏ hơn.";
-                StageOcrCommand.NotifyCanExecuteChanged();
-                return;
-            }
-
-            latestOcrResponse = response;
-            LegacyRows.Clear();
-            foreach (var row in OcrIntakeService.ToDraftRows(response))
-            {
-                LegacyRows.Add(new LegacyDraftRowItem(row));
-            }
-
-            draftRowsSourceType = "OCR";
-            ImportWarningsReviewed = false;
-            OcrSourceText = string.Join(
-                Environment.NewLine + Environment.NewLine,
-                response.Pages.Select(page => $"Trang {page.PageNumber}: {page.PlainText}").Where(text => !string.IsNullOrWhiteSpace(text)));
-            StatusMessage = $"Đã đọc {LegacyRows.Count} dòng nháp. Kiểm tra/sửa trước khi đưa vào rà soát.";
-            StageOcrCommand.NotifyCanExecuteChanged();
-            StageLegacyExcelCommand.NotifyCanExecuteChanged();
-        }
-        catch (Exception ex)
-        {
-            ClearOcrDraftRows();
-            OcrSourceText = ex.Message;
-            StatusMessage = $"Không đọc được file: {ex.Message}";
-            StageOcrCommand.NotifyCanExecuteChanged();
-        }
-        finally
-        {
-            IsBusy = false;
-        }
-    }
-
-    [RelayCommand(CanExecute = nameof(CanStageOcr))]
-    public async Task StageOcrAsync()
-    {
-        if (latestOcrResponse is null)
-        {
-            StatusMessage = "Chưa có kết quả đọc file để đưa vào rà soát.";
-            return;
-        }
-
-        IsBusy = true;
-        StatusMessage = "Đang đưa kết quả đọc file vào danh sách rà soát...";
-
-        try
-        {
-            await using var dbContext = CreateDbContext();
-            await EnsureDatabaseReadyAsync(dbContext);
-            var batch = await new OcrIntakeService(dbContext, ocrAnalyzer).StageAsync(
-                OcrFilePath,
-                latestOcrResponse,
-                LegacyRows.Select(row => row.ToDraftRow()));
-            ImportWarningsReviewed = false;
-            await RefreshAsync();
-            StatusMessage = $"Đã đưa kết quả đọc file vào lô rà soát: {batch.TotalRows} dòng, {batch.WarningRows} cảnh báo, {batch.ConflictRows} nghi trùng.";
-        }
-        catch (Exception ex)
-        {
-            StatusMessage = $"Không đưa được kết quả đọc file vào rà soát: {ex.Message}";
-        }
-        finally
-        {
-            IsBusy = false;
-        }
-    }
-
     [RelayCommand(CanExecute = nameof(CanResolveLegacySoftDuplicates))]
     public async Task ResolveLegacySoftDuplicatesAsCreateNewAsync()
     {
@@ -541,12 +420,6 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         await CommitLatestReviewedBatchAsync("LEGACY_EXCEL", "Excel khác mẫu");
     }
 
-    [RelayCommand(CanExecute = nameof(CanCommitLatestReviewedBatch))]
-    public async Task CommitLatestOcrBatchAsync()
-    {
-        await CommitLatestReviewedBatchAsync("OCR", "dữ liệu scan/PDF/ảnh");
-    }
-
     private async Task CommitLatestReviewedBatchAsync(string? sourceType, string label)
     {
         IsBusy = true;
@@ -567,7 +440,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
                 return;
             }
 
-            if ((batch.SourceType == "LEGACY_EXCEL" || batch.SourceType == "OCR") &&
+            if (batch.SourceType == "LEGACY_EXCEL" &&
                 batch.WarningRows > 0 &&
                 !ImportWarningsReviewed)
             {
@@ -760,20 +633,6 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     partial void OnSelectedCitizenIdFilterChanged(string value)
     {
         _ = RefreshPeopleForSearchAsync();
-    }
-
-    partial void OnOcrFilePathChanged(string value)
-    {
-        if (draftRowsSourceType == "OCR")
-        {
-            LegacyRows.Clear();
-            draftRowsSourceType = string.Empty;
-            latestOcrResponse = null;
-            OcrSourceText = string.Empty;
-        }
-
-        StageOcrCommand.NotifyCanExecuteChanged();
-        StageLegacyExcelCommand.NotifyCanExecuteChanged();
     }
 
     private async Task RefreshPeopleForSearchAsync()
@@ -1018,31 +877,6 @@ public sealed partial class MainWindowViewModel : ViewModelBase
                LegacyFullNameColumn is not null;
     }
 
-    private bool CanRunOcr()
-    {
-        return !IsBusy && !string.IsNullOrWhiteSpace(OcrFilePath);
-    }
-
-    private void ClearOcrDraftRows()
-    {
-        if (draftRowsSourceType == "OCR")
-        {
-            LegacyRows.Clear();
-        }
-
-        draftRowsSourceType = string.Empty;
-        latestOcrResponse = null;
-        StageLegacyExcelCommand.NotifyCanExecuteChanged();
-    }
-
-    private bool CanStageOcr()
-    {
-        return CanUseDatabase() &&
-               draftRowsSourceType == "OCR" &&
-               latestOcrResponse?.IsOk == true &&
-               LegacyRows.Count > 0;
-    }
-
     private bool CanResolveLegacySoftDuplicates()
     {
         return CanUseDatabase();
@@ -1143,7 +977,6 @@ public sealed partial class MainWindowViewModel : ViewModelBase
 
         LoadLegacyRowsCommand.NotifyCanExecuteChanged();
         StageLegacyExcelCommand.NotifyCanExecuteChanged();
-        StageOcrCommand.NotifyCanExecuteChanged();
     }
 
     private LegacyColumnOption? FindColumn(int? columnNumber)
@@ -1178,7 +1011,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
             await using var dbContext = CreateDbContext();
             await EnsureDatabaseReadyAsync(dbContext);
             var batch = (await dbContext.ImportBatches.ToListAsync())
-                .Where(item => item.Status == "PENDING" && (item.SourceType == "LEGACY_EXCEL" || item.SourceType == "OCR"))
+                .Where(item => item.Status == "PENDING" && item.SourceType == "LEGACY_EXCEL")
                 .OrderByDescending(item => item.StartedAt)
                 .FirstOrDefault();
             if (batch is null)
@@ -1263,7 +1096,6 @@ public sealed partial class MainWindowViewModel : ViewModelBase
             "INVALID_CCCD" => "CCCD sai định dạng",
             "MISSING_CCCD" => "Thiếu CCCD",
             "MISSING_FULL_NAME" => "Thiếu họ tên",
-            "OCR_WARNING" => "Cảnh báo đọc file",
             _ => issueCode
         };
     }
@@ -1274,7 +1106,6 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         {
             "OFFICIAL_TEMPLATE" => "Mẫu chính thức",
             "LEGACY_EXCEL" => "Excel khác mẫu",
-            "OCR" => "Scan/PDF/ảnh",
             _ => sourceType
         };
     }

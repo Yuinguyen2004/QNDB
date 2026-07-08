@@ -23,7 +23,3 @@ scripts/bin/harness-cli.exe
 QNDB_*.xlsx
 *.rfbackup
 data/
-
-# Local OCR backend environment for VietOCR/RAGFlow experiments.
-.ocr-venv/
-.ocr-backends/

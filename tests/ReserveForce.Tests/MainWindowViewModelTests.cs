@@ -618,77 +618,6 @@ public sealed class MainWindowViewModelTests
     }
 
     [Fact]
-    public async Task OcrReviewStagesEditableRowsBeforeCommit()
-    {
-        await using var database = await SqliteTestDatabase.CreateAsync(TestPassphrase);
-        var sourcePath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.png");
-        await File.WriteAllTextAsync(sourcePath, "fake image placeholder");
-        var viewModel = ViewModelFor(database, new StaticOcrAnalyzer(OcrResponse()));
-        viewModel.OcrFilePath = sourcePath;
-
-        try
-        {
-            await viewModel.RunOcrAsync();
-
-            Assert.Contains("Đã đọc 1 dòng nháp", viewModel.StatusMessage);
-            Assert.Single(viewModel.LegacyRows);
-            Assert.Contains("Trang 1", viewModel.OcrSourceText);
-
-            viewModel.LegacyRows.Single().Title = "Chỉ huy trưởng";
-            await viewModel.StageOcrAsync();
-            await viewModel.CommitLatestOcrBatchAsync();
-
-            Assert.Contains("Đánh dấu đã xem cảnh báo", viewModel.StatusMessage);
-            Assert.Equal(0, await database.Context.QuanNhan.CountAsync());
-
-            viewModel.ImportWarningsReviewed = true;
-            await viewModel.CommitLatestOcrBatchAsync();
-            database.Context.ChangeTracker.Clear();
-
-            Assert.Equal("Đã lưu lô dữ liệu scan/PDF/ảnh.", viewModel.StatusMessage);
-            var person = await database.Context.QuanNhan.SingleAsync();
-            Assert.Equal("Nguyen Van A", person.FullName);
-            using var document = JsonDocument.Parse(person.SourceRawJson!);
-            Assert.Equal("OCR", document.RootElement.GetProperty("source_type").GetString());
-            Assert.Equal("Chỉ huy trưởng", document.RootElement.GetProperty("legacy_title_raw").GetString());
-            Assert.Equal("Chỉ huy trưởng", document.RootElement.GetProperty("sheet1_cells")[5].GetProperty("value").GetString());
-            Assert.Equal(0.88, document.RootElement.GetProperty("ocr_meta").GetProperty("confidence").GetDouble());
-        }
-        finally
-        {
-            File.Delete(sourcePath);
-        }
-    }
-
-    [Fact]
-    public async Task OcrErrorDoesNotCreatePendingBatch()
-    {
-        await using var database = await SqliteTestDatabase.CreateAsync(TestPassphrase);
-        var sourcePath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.png");
-        await File.WriteAllTextAsync(sourcePath, "fake image placeholder");
-        var viewModel = ViewModelFor(database, new StaticOcrAnalyzer(new OcrSidecarResponse
-        {
-            Status = "error",
-            Errors = ["missing_vietocr", "missing_ragflow_deepdoc_root"]
-        }));
-        viewModel.OcrFilePath = sourcePath;
-
-        try
-        {
-            await viewModel.RunOcrAsync();
-
-            Assert.Contains("Không đọc được file", viewModel.StatusMessage);
-            Assert.Empty(viewModel.LegacyRows);
-            Assert.Equal(0, await database.Context.ImportBatches.CountAsync());
-            Assert.False(viewModel.StageOcrCommand.CanExecute(null));
-        }
-        finally
-        {
-            File.Delete(sourcePath);
-        }
-    }
-
-    [Fact]
     public async Task CitizenIdFilterShowsMissingAndPresentPeople()
     {
         await using var database = await SqliteTestDatabase.CreateAsync(TestPassphrase);
@@ -794,12 +723,7 @@ public sealed class MainWindowViewModelTests
 
     private static MainWindowViewModel ViewModelFor(SqliteTestDatabase database)
     {
-        return ViewModelFor(database, new StaticOcrAnalyzer(new OcrSidecarResponse()));
-    }
-
-    private static MainWindowViewModel ViewModelFor(SqliteTestDatabase database, IOcrDocumentAnalyzer analyzer)
-    {
-        return new MainWindowViewModel(DefaultRecentPath(), analyzer)
+        return new MainWindowViewModel(DefaultRecentPath())
         {
             DatabasePath = database.Path,
             DatabasePassphrase = TestPassphrase
@@ -809,60 +733,6 @@ public sealed class MainWindowViewModelTests
     private static string DefaultRecentPath()
     {
         return Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}-recent-database.txt");
-    }
-
-    private static OcrSidecarResponse OcrResponse()
-    {
-        return new OcrSidecarResponse
-        {
-            Status = "ok",
-            SourceKind = "image",
-            Engine = new OcrEngineInfo
-            {
-                SidecarVersion = "0.1",
-                OcrRecognizer = "vietocr-seq2seq",
-                LayoutEngine = "deepdoc-dla",
-                TableEngine = "deepdoc-tsr"
-            },
-            Pages =
-            [
-                new OcrPage
-                {
-                    PageNumber = 1,
-                    ParseMode = "ocr",
-                    PlainText = "Nguyen Van A 1950"
-                }
-            ],
-            DraftRows =
-            [
-                new OcrDraftRow
-                {
-                    RowNumberHint = 1,
-                    FullNameRaw = "Nguyen Van A",
-                    LegacyBirthRaw = "1950",
-                    LegacyCurrentAddressRaw = "1 Test",
-                    LegacyPhoneRaw = "0900000000",
-                    LegacyRankRaw = "Đại tá",
-                    LegacyTitleRaw = "Trưởng phòng",
-                    LegacyFormerUnitRaw = "Đơn vị cũ",
-                    SourceText = "Nguyen Van A 1950",
-                    Warnings = ["low_confidence_title"],
-                    OcrMeta = new OcrRowMeta
-                    {
-                        PageNumber = 1,
-                        Confidence = 0.88
-                    }
-                }
-            ]
-        };
-    }
-
-    private sealed class StaticOcrAnalyzer(OcrSidecarResponse response) : IOcrDocumentAnalyzer
-    {
-        public Task<OcrSidecarResponse> AnalyzeAsync(OcrSidecarRequest request, CancellationToken cancellationToken = default)
-        {
-            return Task.FromResult(response);
-        }
     }
 
     private static async Task AssertCannotOpenAsync(string path, string? passphrase)

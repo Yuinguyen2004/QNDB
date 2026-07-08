@@ -982,7 +982,6 @@ CREATE TABLE import_batch (
 OFFICIAL_TEMPLATE
 NON_OFFICIAL_EXCEL
 PASTED_TEXT
-OCR_TEXT
 MANUAL_ENTRY
 AI_EXTRACTION
 ```
@@ -1390,7 +1389,7 @@ CREATE TABLE ai_prompt_template (
 
 ## 9.4 `ai_extraction_batch`
 
-Stores a batch of records extracted from pasted text, OCR text, non-official Excel, Word text, or PDF text.
+Stores a batch of records extracted from pasted text, non-official Excel, Word text, or PDF text.
 
 ```sql
 CREATE TABLE ai_extraction_batch (
@@ -1419,7 +1418,6 @@ CREATE TABLE ai_extraction_batch (
 
 ```text
 PASTED_TEXT
-OCR_TEXT
 NON_OFFICIAL_EXCEL
 WORD_TEXT
 PDF_TEXT
