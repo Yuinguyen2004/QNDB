@@ -1,5 +1,98 @@
 # Todo
 
+## OCR Dataset Prep Script
+
+- [ ] Commit the current PaddleOCR lab setup checkpoint before adding dataset prep code.
+- [ ] Add a local PDF-to-field-crop dataset prep script under `tools/ocr-paddle/`.
+- [ ] Document the script usage and ignored output locations.
+- [ ] Run syntax checks and a small local dry run without printing raw field values.
+
+Review:
+
+- Pending.
+
+## Hugging Face Skill Routing For OCR
+
+- [x] Read installed HF-related skills and classify usefulness for current OCR.
+- [x] Check whether the `hf` CLI binary is installed.
+- [x] Choose the smallest useful subset for the local, sensitive-data workflow.
+
+Review:
+
+- Use now: `hf-cli` guidance only for local Hub/cache commands when needed;
+  the `hf` binary is not installed, and no Hub upload/login is needed for the
+  current sensitive customer PDFs.
+- Use now: `huggingface-datasets` concepts for dataset shape/validation, but
+  keep the actual OCR crop dataset local under ignored folders.
+- Use later: `huggingface-vision-trainer` only if fixed template crops fail and
+  we need a small detector/segmenter for fields; start candidates are
+  `ustc-community/dfine-small-coco` for detection or
+  `timm/mobilenetv3_small_100.lamb_in1k` for classification.
+- Use later: `hf-mem` only for Hub safetensors/GGUF model sizing; it does not
+  apply to current PaddleOCR `.pdiparams` weights.
+- Use later: `huggingface-community-evals` only for LLM/VLM evals; current OCR
+  needs a custom local field/CER evaluator instead.
+- Skip for this OCR path: `huggingface-llm-trainer`, `trl-training`, and
+  `huggingface-trackio`; they are useful for future assistant/LLM work or cloud
+  training, not for the offline crop-recognition baseline.
+
+Next:
+
+- Build local dataset prep/eval scripts first. Revisit `huggingface-vision-trainer`
+  only if template alignment/crop heuristics are not enough.
+
+## PDF Training Batch Inspection
+
+- [x] Inventory files under `data/training/`.
+- [x] Check page counts, PDF health, and batch size.
+- [x] Render representative pages for layout/OCR suitability review.
+- [x] Summarize training readiness without exposing raw personal data.
+
+Review:
+
+- Batch contains 197 PDF files under one training folder, total size 234 MB.
+- All 197 PDFs are readable, unencrypted, image-only scans with no text layer.
+- Page count: 196 files have 2 pages; 1 file has 4 pages; total 396 pages.
+- Scan source is consistent: `TOSHIBA e-STUDIO457`, `SECnvtToPDF V1.0`.
+- Embedded images are 300 DPI RGB JPEG. Most pages are A4 scans
+  2473x3497; 3 files are A3/two-up style outliers at 4953x3497.
+- Rendered representative pages show a mostly fixed QNDB form layout with
+  legible handwriting and enough consistency for crop-field recognition.
+- BBox check shows A3 outliers must be normalized by content bbox before fixed
+  crops; most A4 pages are suitable for template crop/alignment.
+- Filename pattern is useful as a weak full-name seed: every file has an
+  ordinal prefix, non-ASCII Vietnamese name text, and most have a date suffix.
+- No raw names, CCCD, or personal field values were copied into this review.
+
+Next:
+
+- Build an ignored local dataset-prep script that renders PDFs, normalizes A3
+  pages to the content bbox, crops known fields, and emits local label review
+  files under `tools/ocr-paddle/data/`.
+
+## Lightweight OCR Fine-Tune Prep
+
+- [x] Add a minimal PaddleOCR lab setup outside the product app.
+- [x] Install/download the baseline lightweight recognition model locally.
+- [x] Run a smoke check that proves Latin-name and 12-digit OCR can execute.
+- [x] Document validation result and next dataset step.
+
+Review:
+
+- Added `tools/ocr-paddle/` with local setup, pinned PaddleOCR CPU dependencies,
+  and a recognition-only smoke script.
+- Setup creates `.ocr-paddle-venv` and caches model files under
+  `tools/ocr-paddle/models/`, both ignored by git.
+- Validation passed: `tools/ocr-paddle/setup.sh` installed dependencies,
+  downloaded `latin_PP-OCRv5_mobile_rec`, and recognized `Nguyen Van An
+  012345678901` using input shape `3x48x960`.
+- Full OCR detector path hit a Paddle oneDNN runtime error on
+  `PP-OCRv5_mobile_det`; current plan intentionally avoids detector for fixed
+  forms and uses crop-field recognition first.
+- Next dataset step: place customer PDFs under `tools/ocr-paddle/data/`, render
+  pages, crop known fields, and create PaddleOCR label files in
+  `crop_path<TAB>expected text` format.
+
 ## Scan/PDF/Image Intake Removal Review
 
 - Removed the remaining app-side scan/PDF/image intake branches and labels.

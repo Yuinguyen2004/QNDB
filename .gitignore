@@ -14,6 +14,10 @@ obj/
 # Python bytecode from local sidecar checks.
 __pycache__/
 *.pyc
+.ocr-paddle-venv/
+tools/ocr-paddle/data/
+tools/ocr-paddle/models/
+tools/ocr-paddle/runs/
 
 # Downloaded Harness CLI binary for installed project instances.
 scripts/bin/harness-cli
