@@ -38,6 +38,16 @@ relative/path/to/crop.png<TAB>expected text
 Keep raw customer data under `tools/ocr-paddle/data/`; it is ignored by git.
 Do not commit generated crops, contact sheets, source indexes, or labels.
 
+Run the local recognition baseline over the latest prepared run:
+
+```bash
+.ocr-paddle-venv/bin/python tools/ocr-paddle/baseline_recognize.py
+```
+
+It writes `paddle_baseline_predictions.local.csv` and
+`paddle_baseline_summary.csv` into the ignored run folder. The terminal output
+contains aggregate counts and scores only.
+
 ## Scope
 
 - Baseline: PaddleOCR PP-OCRv5 mobile recognition.

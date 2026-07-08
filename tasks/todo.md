@@ -1,5 +1,36 @@
 # Todo
 
+## OCR Crop QA And Baseline
+
+- [x] Generate a 20-PDF local crop QA run from `data/training/`.
+- [x] Inspect crop output structurally without exposing raw field values.
+- [x] Add a minimal PaddleOCR crop recognition baseline script.
+- [x] Run the baseline on the 20-PDF crop manifest and write local ignored
+  predictions plus aggregate stats.
+- [x] Decide which fields should be labeled or fine-tuned first.
+
+Review:
+
+- Generated local run `tools/ocr-paddle/data/prep/20260708-162546`.
+- Crop QA produced 20 PDFs, 21 page images, 378 crops, 18 fields, and no
+  missing crop files. One PDF produced an extra page unit after two-up split.
+- Added `tools/ocr-paddle/baseline_recognize.py`. It writes predictions to
+  `paddle_baseline_predictions.local.csv` and aggregate stats to
+  `paddle_baseline_summary.csv` inside the ignored run folder.
+- Baseline validation passed: `py_compile`, `git diff --check`, synthetic
+  baseline self-test, and 378-crop batch run. Batch runtime was about 11s with
+  zero per-crop errors.
+- Aggregate numeric-shape result shows crop quality is not ready for fine-tune:
+  `birth_day` valid numeric shape 10/21, `birth_month` 4/21, `birth_year` 1/21,
+  `citizen_id` 0/21, `phone` 0/21, and `issue_date` 0/21.
+- Decision: do not fine-tune on this crop set yet. First tighten or split crop
+  boxes for numeric fields so handwritten values are isolated from printed
+  labels, dotted lines, and neighboring form text.
+- First labeling/fine-tune priority after crop tightening: birth date fields
+  and CCCD because they are easy to validate mechanically. Full name comes next;
+  long address/free-text fields should wait until crop alignment and numeric
+  recognition are stable.
+
 ## OCR Dataset Prep Script
 
 - [x] Commit the current PaddleOCR lab setup checkpoint before adding dataset prep code.
