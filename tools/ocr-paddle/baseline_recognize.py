@@ -19,6 +19,7 @@ INPUT_WIDTH = int(os.environ.get("OCR_PADDLE_INPUT_WIDTH", "960"))
 NUMERIC_FIELD_CONFIGS = {
     "birth_day": ("latin_PP-OCRv5_mobile_rec", 640),
     "birth_month": ("PP-OCRv5_mobile_rec", 320),
+    "birth_year": ("latin_PP-OCRv3_mobile_rec", 960),
     "citizen_id": ("en_PP-OCRv5_mobile_rec", 320),
 }
 

@@ -4,7 +4,10 @@
 
 - [x] Evaluate page 1 crop boxes for `birth_day`, `birth_month`, `birth_year`,
   and `citizen_id`.
-- [x] Keep the existing crop boxes where tighter boxes reduced recognition.
+- [x] Keep existing day/month/CCCD crop boxes where tighter boxes reduced
+  recognition.
+- [x] Widen the birth-year crop after testing showed it was the only crop
+  adjustment that improved the target metrics.
 - [x] Add a numeric-tuned OCR profile for date and CCCD crops.
 - [x] Rerun local PaddleOCR baseline and compare aggregate numeric-shape counts
   against baseline `10/21`, `4/21`, `1/21`, and `0/21`.
@@ -13,21 +16,20 @@
 Review:
 
 - Tighter static boxes were tested for `birth_day`, `birth_month`,
-  `birth_year`, and `citizen_id`; they reduced recognition, so the committed
-  crop boxes remain unchanged.
+  `birth_year`, and `citizen_id`; day/month/CCCD tighter boxes reduced
+  recognition, so those boxes remain unchanged.
+- The committed `birth_year` box is widened from `(0.505, 0.248, 0.650,
+  0.295)` to `(0.485, 0.238, 0.660, 0.302)`.
 - Added `--numeric-tuned` to `tools/ocr-paddle/baseline_recognize.py`.
   It keeps the default baseline unchanged and uses field-specific mobile OCR
   settings only when requested.
-- Numeric-tuned result on the same 20-PDF run:
+- Final numeric-tuned result on the same 20-PDF batch:
   `birth_day` improved from 10/21 to 12/21, `birth_month` improved from 4/21
-  to 7/21, and `citizen_id` improved from 0/21 to 6/21.
-- `birth_year` stayed at 1/21 after testing tighter boxes, alternate input
-  widths, alternate PaddleOCR mobile recognizers, server recognizer, OCR
-  ensemble, and Tesseract digit-only preprocessing.
-- Decision: the current lightweight recognizers can improve day/month/CCCD
-  without new app integration, but handwritten birth year needs a labeled
-  fine-tune or a different handwriting recognizer. Do not force narrower boxes
-  for year because they lose signal.
+  to 7/21, `birth_year` improved from 1/21 to 3/21, and `citizen_id` improved
+  from 0/21 to 6/21.
+- Validation run: `tools/ocr-paddle/data/prep/20260708-170558` produced 20 PDFs,
+  21 page images, 378 crops, and a 378-crop numeric-tuned baseline with no
+  per-crop errors. Raw predictions remain local-only and ignored.
 
 ## OCR Crop QA And Baseline
 

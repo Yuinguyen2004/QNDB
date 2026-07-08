@@ -56,6 +56,10 @@ It writes `paddle_baseline_predictions.local.csv` and
 `paddle_numeric_tuned_summary.csv`. The terminal output contains aggregate
 counts and scores only.
 
+The numeric-tuned profile currently uses separate lightweight mobile recognizer
+settings for day, month, year, and CCCD. It is benchmark tooling, not app
+integration.
+
 ## Scope
 
 - Baseline: PaddleOCR PP-OCRv5 mobile recognition.
