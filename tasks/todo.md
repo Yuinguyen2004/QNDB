@@ -1,5 +1,51 @@
 # Todo
 
+## OCR Core Pilot Dataset Foundation
+
+- [x] Lock the user-approved review-only validation architecture: local/ignored
+  PII, read-only official workbook, person-group splits, exact cohort sizes,
+  pinned train groups, separate human review, and fail-closed metrics.
+- [x] Create the local OCR branch and checkpoint only the existing OCR work.
+- [x] Add explicit STT joins, reviewed layout exclusions, source-hash dedupe,
+  person/STT grouping, and opaque case ids.
+- [ ] Deterministically select exactly 200 eligible real person groups, pin the
+  existing 16 verified groups to train, and seal 120 train/30 dev/50 holdout.
+- [x] Generate separate ignored train/dev/holdout review-workbook tooling and a
+  non-evaluable current-corpus preview with strict text/formula safety.
+- [ ] Enforce primary review on every label, distinct secondary review on every
+  holdout label, and at least 200 verified nonblank real CCCDs.
+- [x] Add exact-row aggregate evaluation where missing/invalid predictions are
+  mismatches and contribute to CER, while invalid confirmed labels fail.
+- [x] Verify atomic/private ignored-root output, official hash stability,
+  deterministic reruns, LibreOffice openability, stdout/stderr privacy, and
+  git-ignore containment.
+- [ ] Record aggregate evidence only after every completion gate passes; do not
+  use the current-corpus preview as model-readiness evidence.
+
+Review:
+
+- Final tooling passed `py_compile`, synthetic self-test, independent
+  fail-closed review, and `git diff --check`.
+- The official workbook still has 299 unique STTs and 156 valid CCCDs; its
+  SHA-256 remained unchanged after all read-only checks.
+- The current local map contains 20 included units and one explicit A3 layout
+  exclusion, but it cannot be accepted as ground truth: all 16 prior verified
+  CCCD groups require manual resolution against the workbook. Eight disagree
+  with a valid workbook CCCD and eight have blank or invalid workbook CCCD.
+- Final candidate generation correctly created no new candidate, preview,
+  split, or metric output after detecting the conflict. No model training or
+  app integration may start from this mapping.
+- Reviewer names in generated XLSX files are self-declared metadata, not an
+  authentication mechanism. Distinct-human holdout review remains an explicit
+  out-of-band coordinator and user-approval gate.
+- Private root/file modes are `0700`/`0600`; git-ignore and aggregate privacy
+  scans passed with zero detected local-value leakage or partial failure output.
+- LibreOffice opened and round-tripped the non-evaluable preview with no stderr
+  or ZIP repair. The full repository test suite passed `137/137`.
+- Final Codex Security working-tree diff scan completed with full file coverage
+  and zero reportable findings after CSV formula neutralization and explicit
+  reviewer-identity limitation documentation.
+
 ## OCR Local Lab App Readiness Review
 
 - [x] Read the current Harness matrix, OCR stories, and working-tree status.

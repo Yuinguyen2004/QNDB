@@ -73,14 +73,50 @@ The numeric-ensemble profile adds date-line fallbacks for birth fields and a
 shifted CCCD crop when the tuned crop does not yield 12 digits. It reuses the
 same local recognizer and remains benchmark tooling, not app integration.
 
-For CCCD exact-match, fill the `label` cell on `citizen_id` rows in
-`review_manifest.csv` with exactly 12 ASCII digits. The summary joins manifest
-labels to predictions by `doc_id`, `page`, `side`, `field`, and `crop_path`,
-then compares the label with normalized prediction text. It reports aggregate
-`labeled`, `exact_matches`, `exact_mismatches`, `invalid_labels`, and
-`exact_match_accuracy` counts only. Blank labels are ignored, invalid labels do
-not enter the accuracy denominator, and accuracy is `n/a` when no valid labels
-exist. Labels are never copied to the predictions CSV or terminal output.
+## Ground-truth review benchmark
+
+`review_benchmark.py` keeps candidate values, approved labels, and review
+workbooks local and ignored. It never edits the official workbook. Use an
+explicit local `stt_map.local.csv`
+(`doc_id,page,side,stt,disposition`), where every manifest page/side is either
+`INCLUDE` or reviewed `EXCLUDE_LAYOUT`, plus a private ignored local root:
+
+```bash
+python tools/ocr-paddle/review_benchmark.py preview-xlsx --local-root <ignored-local-root> --run <prep-run> --stt-map <stt_map.local.csv> --official-xlsx <official.xlsx> --source-root <pdf-root> --predictions <predictions.local.csv> --out <preview.local.xlsx> --ignored-out <preview-ignored.local.csv>
+python tools/ocr-paddle/review_benchmark.py candidates --local-root <ignored-local-root> --run <prep-run> --stt-map <stt_map.local.csv> --official-xlsx <official.xlsx> --source-root <pdf-root> --predictions <predictions.local.csv> --out <candidates.local.csv> --ignored-out <ignored.local.csv>
+python tools/ocr-paddle/review_benchmark.py seal-split --local-root <ignored-local-root> --candidates <candidates.local.csv> --seed <seed.local> --out <split.local.csv>
+python tools/ocr-paddle/review_benchmark.py review-xlsx --local-root <ignored-local-root> --candidates <candidates.local.csv> --seed <seed.local> --split <split.local.csv> --partition train --out <train-review.local.xlsx>
+python tools/ocr-paddle/review_benchmark.py review-xlsx --local-root <ignored-local-root> --candidates <candidates.local.csv> --seed <seed.local> --split <split.local.csv> --partition dev --out <dev-review.local.xlsx>
+python tools/ocr-paddle/review_benchmark.py review-xlsx --local-root <ignored-local-root> --candidates <candidates.local.csv> --seed <seed.local> --split <split.local.csv> --partition holdout --out <holdout-review.local.xlsx>
+python tools/ocr-paddle/review_benchmark.py evaluate --local-root <ignored-local-root> --candidates <candidates.local.csv> --seed <seed.local> --split <split.local.csv> --review-xlsx <holdout-review.local.xlsx> --out <metrics.local.csv>
+```
+
+Candidates use the read-only sheet-1 CCCD/date/name cells as local reference
+labels, prefilled for human confirmation only. Every mutable input and output
+must be inside `--local-root`; that directory is mode `0700`, and generated
+files are mode `0600`. Source PDFs remain read-only external inputs. The
+official workbook may also remain external, but a copy inside the repository
+must be ignored; it is opened read-only and hash-checked before and after use.
+Sealing selects an eligible
+candidate cohort of exactly 200 person groups with valid CCCD references and
+allocates 120/30/50 train/dev/holdout groups; it is not a claim of 200
+human-verified labels. Existing valid manifest CCCD labels are train-only.
+Review workbooks are partition-specific; holdout confirmation requires two
+different reviewers. The preview command is intentionally non-evaluable. The
+terminal and metrics CSV contain aggregate-only results. Run the synthetic-only
+check with:
+
+Reviewer names are self-declared audit metadata, not authenticated identities.
+Confirm distinct-human review out of band with explicit user approval.
+
+```bash
+python tools/ocr-paddle/review_benchmark.py --self-test
+```
+
+For train-only pinning, fill a manifest `citizen_id` `label` with exactly 12
+ASCII digits. It is never printed; review confirmation remains mandatory for
+metrics. If a prior verified label and a valid official-workbook CCCD disagree,
+candidate generation fails closed and requires manual STT/truth resolution.
 
 ## Scope
 
