@@ -1,5 +1,106 @@
 # Todo
 
+## OCR Local Lab App Readiness Review
+
+- [x] Read the current Harness matrix, OCR stories, and working-tree status.
+- [x] Verify OCR benchmark evidence and privacy constraints independently.
+- [x] Trace whether the OCR lab is integrated into the app and identify release blockers.
+- [x] Record an evidence-backed readiness verdict and smallest next step.
+
+Review:
+
+- Verdict: lab-only; do not add the current OCR recognizer to the app yet.
+- Fresh numeric-ensemble run completed 378 crops with zero processing errors;
+  numeric shape coverage was `55/84`, but CCCD exact-match remained `0/16`.
+- The app and CLI contain no OCR runtime path, model packaging, OCR review gate,
+  or OCR-to-personnel mapping. Existing `137/137` .NET tests passed and cover
+  the current non-OCR app behavior.
+- Smallest next gate: improve and validate exact-match on representative held-out
+  labels, then add a review-only pilot path before any automatic personnel write.
+
+## OCR CCCD Local Exact-Match Labels
+
+- [x] Record the high-risk intake and US-074 local-label story packet.
+- [x] Inventory the prepared run, label target, and deterministic source keys
+  without printing names, filenames, CCCD values, or OCR text.
+- [x] Generate a local-only preview change list for CCCD labels and isolate any
+  ambiguous or multi-side rows for visual verification.
+- [x] Apply only verified CCCD labels to a backed-up local manifest copy.
+- [x] Add or reuse the smallest aggregate-only exact-match evaluator needed for
+  the labeled manifest.
+- [x] Validate label coverage, exact-match counts, local-only privacy, and
+  tracked-file diffs; document the result without exposing raw identifiers.
+
+Review:
+
+- Reviewed all 21 CCCD targets locally: 16 verified 12-digit labels, 3 blank
+  fields, 1 ambiguous value left unlabeled, and 1 non-page-1 A3 side excluded.
+- Backed up the original manifest byte-for-byte, then atomically changed only
+  the 16 verified label cells. Local labels, backup, crops, and predictions
+  remain ignored.
+- Added aggregate-only CCCD exact-match columns to the existing benchmark.
+  Labels are joined by the full composite key and never copied to prediction
+  CSV or terminal output.
+- Numeric-tuned and numeric-ensemble both measured `0/16` exact-match. Their
+  prior shape-only results remain `6/21` and `7/21`, proving those valid-shape
+  predictions were not correct identifiers.
+- `py_compile`, self-test, both 378-crop runs, key/ignore/privacy checks, and
+  `git diff --check` passed. Independent privacy review found no label leakage
+  or metric issue; its one low path-containment finding was fixed with a shared
+  resolve-within guard and revalidated on the full ensemble run.
+
+## OCR CCCD Recovery Iteration
+
+- [x] Record the normal-lane intake and US-073 benchmark-only story.
+- [x] Measure CCCD failures with aggregate-only output and use local labels for
+  exact-match evaluation when available.
+- [x] Test the smallest useful crop, preprocessing, and installed-model
+  variants on the current prepared run.
+- [x] Keep only the minimal variant that improves the CCCD metric.
+- [x] Rerun local checks and document aggregate-only evidence.
+
+Review:
+
+- The prepared run has `0/21` CCCD labels, so results are valid-shape coverage,
+  not exact-match accuracy.
+- Native-aspect, blue-mask, and shifted-box trials each added the same one key;
+  their combined coverage remained `7/21`.
+- Retained only shifted box `(0.145, 0.288, 0.410, 0.335)`, reusing
+  `en_PP-OCRv5_mobile_rec` at width `320` and the existing recognizer cache.
+- Numeric-tuned remains `28/84` with CCCD `6/21`. Numeric-ensemble reached
+  `55/84` (65.5%) with CCCD `7/21`, 378 rows, zero errors, and CCCD attempts
+  split as current `20` and shifted `1`.
+- `py_compile`, self-test, numeric-tuned and numeric-ensemble benchmarks, and
+  `git diff --check` passed. No exact-match claim or app integration was made.
+
+## OCR Local Lab Accuracy Iteration
+
+- [x] Record US-072 story context for the local OCR lab improvement.
+- [x] Measure current numeric-field failures without printing raw filenames,
+  CCCD, or field values.
+- [x] Improve the smallest OCR lab layer that moves the metric above 50% on
+  the current local dataset.
+- [x] Rerun the local benchmark and quick checks.
+- [x] Document aggregate-only results and next limit before real runs.
+
+Review:
+
+- Added `--numeric-ensemble` to `tools/ocr-paddle/baseline_recognize.py`.
+  It leaves the default and `--numeric-tuned` profiles comparable, keeps raw
+  predictions local-only, and adds date-line fallback crops plus numeric
+  extraction for birth day/month/year.
+- Existing numeric-tuned aggregate on the 21-crop numeric target set remains
+  `birth_day 12/21`, `birth_month 7/21`, `birth_year 3/21`, and
+  `citizen_id 6/21`, or `28/84`.
+- Numeric-ensemble aggregate on the same prepared run improved to
+  `birth_day 19/21`, `birth_month 16/21`, `birth_year 13/21`, and
+  `citizen_id 6/21`, or `54/84` (64.3%).
+- Validation passed: `py_compile`, `baseline_recognize.py --self-test`,
+  numeric-tuned run, numeric-ensemble run, and `git diff --check`.
+- Next limit: CCCD remains only `6/21`; do not run real app intake until CCCD
+  has its own improvement path or a human review gate explicitly accepts that
+  weakness.
+
 ## OCR Numeric Crop Tightening
 
 - [x] Evaluate page 1 crop boxes for `birth_day`, `birth_month`, `birth_year`,
