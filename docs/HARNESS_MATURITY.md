@@ -1,5 +1,10 @@
 # Harness Maturity Ladder
 
+> Upstream `repository-harness` reference snapshot. This historical ladder is
+> not a QNDB product maturity assessment or a claim about QNDB implementation,
+> validation, or operational readiness. See
+> [PROJECT_STATUS.md](PROJECT_STATUS.md) for current product status.
+
 This ladder defines how `repository-harness` should progress from static
 agent instructions to measurable harness improvement.
 

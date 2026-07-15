@@ -1,3 +1,7 @@
+> Historical design input. For current implementation, proof, known gaps, and
+> next work, see [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md). This file is
+> preserved as the v0.3 specification and does not itself assert delivery.
+
 # SPEC.md — ReserveForce Manager v0.3
 
 ## 1. Product Vision

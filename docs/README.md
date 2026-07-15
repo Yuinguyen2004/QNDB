@@ -1,31 +1,29 @@
 # Documentation Map
 
-This directory holds the project harness and any product contract derived from a
-future user-provided spec.
+[PROJECT_STATUS.md](PROJECT_STATUS.md) is the concise authority for the
+current implemented product, proof snapshot, known gaps, and next work.
 
 ## Main Files
 
 - `HARNESS.md`: how humans and agents collaborate.
 - `FEATURE_INTAKE.md`: how prompts become tiny, normal, or high-risk work.
-- `ARCHITECTURE.md`: architecture discovery and boundary rules.
-- `TEST_MATRIX.md`: legacy proof map; current proof status is queried with
+- `ARCHITECTURE.md`: implemented components, dependencies, and data boundaries.
+- `TEST_MATRIX.md`: durable proof snapshot; live story detail is queried with
   `scripts/bin/harness-cli query matrix`.
-- `HARNESS_BACKLOG.md`: legacy improvement list; current improvement records
-  are stored with `scripts/bin/harness-cli backlog`.
+- `HARNESS_BACKLOG.md`: dated backlog snapshot; live records come from
+  `scripts/bin/harness-cli query backlog`.
 - `GLOSSARY.md`: shared terms.
 
 ## Folders
 
-- `product/`: current product truth, empty until a spec is derived.
+- `product/`: product-specific template and workflow rules.
 - `stories/`: feature packets and backlog.
 - `decisions/`: durable decisions and tradeoffs.
-- `demo/`: concrete walkthroughs that show how the harness transforms input
-  into agent-ready work.
+- `DEMO.md`: Windows pilot package and operator walkthrough.
 - `templates/`: reusable spec-intake, story, plan, decision, and validation
   formats.
 
-## Current State
+## Historical Inputs
 
-Harness v0 exists before implementation. These docs define how the project will
-grow; they do not imply that app code, tests, CI, or deployment automation exist
-yet.
+`../SPEC_v0.3.md` and `../DB_SCHEMA_v0.2.md` preserve earlier requirements and
+schema design. They are not current-state authority.

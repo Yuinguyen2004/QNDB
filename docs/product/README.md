@@ -1,22 +1,14 @@
 # Product Docs
 
-This directory is intentionally generic and mostly empty in Harness v0.
-
-When a user provides a project spec, derive smaller product contract files here
-instead of keeping one large spec as the living plan. Name files by the product
-domains that actually exist in that spec, for example `overview.md`,
-`billing.md`, `workflows.md`, `permissions.md`, or `api-conventions.md`.
-
-Do not create domain files before the spec just to fill the folder. Empty
-structure is healthier than fake product truth.
+Current implemented scope and gaps are in
+[../PROJECT_STATUS.md](../PROJECT_STATUS.md). This folder records durable
+product rules, including the official Excel-template contract.
 
 ## Update Rule
 
 When behavior changes:
 
-1. Update the affected product doc.
-2. Update or create the story packet.
-3. Update durable proof status with `scripts/bin/harness-cli story add` or
-   `scripts/bin/harness-cli story update`.
-4. Record a decision if the change affects architecture, scope, risk, or a
-   previously settled product rule.
+1. Update the affected product doc and `PROJECT_STATUS.md` when current scope
+   or evidence changes.
+2. Update the story packet and Harness record.
+3. Record a decision for a durable scope, risk, or architecture change.

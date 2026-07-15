@@ -3,7 +3,12 @@
 Stories are work packets. They turn product intent into bounded implementation
 and validation work.
 
-No story packets are active yet.
+The durable matrix currently has 73 implemented story records, including the
+historical US-074 OCR benchmark, and one planned story: US-075 OCR Core Pilot
+Dataset Foundation.
+
+`scripts/bin/harness-cli query matrix` is the durable authority for story
+status and proof. These Markdown packets preserve scope and evidence.
 
 ## Normal Story
 

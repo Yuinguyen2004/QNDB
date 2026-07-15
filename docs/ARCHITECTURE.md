@@ -1,133 +1,53 @@
 # Architecture
 
-No application stack is selected yet.
+Current scope and proof status: [PROJECT_STATUS.md](PROJECT_STATUS.md).
 
-No application code exists yet. This document defines generic architecture
-questions and boundary rules that future implementation should adapt after a
-user-provided spec and stack decision exist.
-
-## Discovery Before Shape
-
-Before proposing implementation shape, identify:
-
-- Product surfaces: browser, mobile, desktop, CLI, API, worker, or service.
-- Runtime stack: language, framework, database, queues, providers, and hosting.
-- Core domains: the product concepts that deserve stable names and contracts.
-- Boundary inputs: user input, API requests, webhooks, jobs, files, credentials,
-  provider payloads, and environment configuration.
-- Validation ladder: the smallest checks that can prove the selected stack.
-
-Record stack choices in `docs/decisions/` when they meaningfully constrain
-future work.
-
-## Default Layering
+## Components
 
 ```text
-domain
-  <- application
-      <- infrastructure
-          <- interface
-              <- app surfaces
+Avalonia App ─┐
+              ├─> Import services ─> Template services ─> ClosedXML workbooks
+CLI ──────────┘          └─> EF Core DbContext ─> SQLite.Core + SQLCipher
 ```
 
-## Candidate Structure
-
-```text
-app/
-  domain/
-    entities/
-    value-objects/
-    repositories/
-    services/
-
-  application/
-    commands/
-    queries/
-    handlers/
-
-  infrastructure/
-    database/
-    logging/
-    notifications/
-
-  interface/
-    controllers/
-    dto/
-    presenters/
-    routes/
-    middlewares/
-
-surfaces/
-  browser/
-  mobile/
-  desktop/
-  cli/
-```
-
-This is a thinking template, not a scaffold. Create real folders only when a
-story enters implementation and the selected stack needs them.
-
-## Dependency Rule
-
-Inner layers must not depend on outer layers.
-
-| Layer | May depend on | Must not depend on |
+| Project | Responsibility | Depends on |
 | --- | --- | --- |
-| domain | nothing project-external except tiny pure utilities | framework, database, UI, provider, process/env |
-| application | domain | framework, UI, provider, database concrete clients |
-| infrastructure | domain, application | interface controllers or UI |
-| interface | all backend layers | UI state or platform shell assumptions |
-| app surfaces | API contracts and app-facing clients | domain internals directly |
+| `ReserveForce.App` | Vietnamese Avalonia 12.0.5 desktop UI | `Data`, `Import` |
+| `ReserveForce.Cli` | operator and package command surface | `Data`, `Import` |
+| `ReserveForce.Import` | review/commit imports, quality/conflicts, backups, restore, export | `Data`, `Template`, ClosedXML |
+| `ReserveForce.Template` | official workbook inspection/copy/metadata | ClosedXML |
+| `ReserveForce.Data` | EF Core entity mapping and SQLCipher-backed SQLite access | EF Core SQLite.Core, SQLCipher |
+| `ReserveForce.Tests` | unit, integration, UI-view-model, and workflow proof | all product projects |
 
-## Parse-First Boundary Rule
+## Data boundaries
 
-Unknown data must be parsed at boundaries before it enters inner code.
+- App and CLI collect paths/passphrases and invoke shared services; the app must
+  not open a database before a passphrase is supplied.
+- The app remembers only the last database path. It never persists the
+  passphrase.
+- Excel files enter through official-template or legacy intake. Both create a
+  reviewable batch; commit is an explicit later action.
+- `ReserveForce.Template` treats the official workbook structure as a contract.
+  Export starts from a template copy, retaining its workbook structure.
+- `ReserveForce.Data` owns seven mapped tables: `quan_nhan`, `import_batch`,
+  `import_row`, `data_quality_issue`, `import_conflict`, `audit_log`, and
+  `import_backup`. Schema migration version is 3.
+- SQLCipher protects local database and backup workflows. Backup/restore has
+  hash and schema preflight gates; destructive restore requires confirmation.
 
-Boundaries include:
+## Dependency rules
 
-- HTTP request bodies, params, and query strings.
-- Session payloads and identity claims.
-- Environment variables.
-- Database rows returned from external clients.
-- Platform shell payloads.
-- Deep links, tokens, and signed URLs.
-- Provider webhooks, events, and async payloads.
+- UI and CLI do not implement workbook parsing, persistence rules, or direct
+  SQL operations.
+- Import services depend on data/template projects, never on Avalonia or CLI.
+- Template services inspect and copy workbooks; they do not access the database.
+- OCR tooling under `tools/ocr-paddle` is a separate Python lab, not a product
+  dependency or import path.
 
-Target flow:
+## Deployment boundary
 
-```text
-unknown input
-  -> parser
-  -> typed DTO or command
-  -> application use case
-  -> domain object/value object
-```
-
-Inner layers should work with meaningful product types such as `UserId`,
-`AccountId`, `WorkspaceId`, `Role`, `DateRange`, or domain-specific IDs,
-rather than repeatedly validating raw strings.
-
-## Command/Query Boundary
-
-If the product has both reads and writes, keep command/query separation clear at
-the code level even when the storage layer is simple:
-
-- Commands mutate state and own audit side effects.
-- Queries read state and format for consumers.
-- Shared domain rules live in domain/application, not controllers.
-
-## Observability Contract
-
-The future server should emit one canonical JSON log line per request with:
-
-- timestamp
-- level
-- request_id
-- user_id when known
-- action
-- duration_ms
-- status_code
-- message
-
-Audit logs are product records. Application logs are operational records. Do not
-use one as a substitute for the other.
+The current distributable is a self-contained Windows `win-x64` pilot built by
+`scripts/demo-package.sh`. It contains the app, CLI, runtime, fake workbook,
+operator README, and manifest; it must not contain the official workbook or OCR
+lab artifacts. Linux is currently a development/validation environment, not a
+released product package.

@@ -1,7 +1,8 @@
 # Harness Backlog
 
-Use this file when an agent discovers a missing harness capability but should
-not change the operating model immediately.
+The durable backlog returned by `scripts/bin/harness-cli query backlog` is the
+source of truth. This file preserves the reusable item format and only a dated,
+non-authoritative snapshot.
 
 ## Template
 
@@ -35,6 +36,11 @@ CLI value: `--risk tiny`, `--risk normal`, or `--risk high-risk`.
 proposed | accepted | implemented | rejected
 ```
 
-## Items
+## Snapshot: 2026-07-13
 
-No backlog items yet.
+`scripts/bin/harness-cli query backlog` reported these open items:
+
+| ID | Title | Status | Risk |
+| --- | --- | --- | --- |
+| 2 | Register security scan provider | proposed | tiny |
+| 3 | OCR prep layout eligibility and alignment | proposed | normal |

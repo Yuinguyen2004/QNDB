@@ -1,33 +1,25 @@
 # Test Matrix
 
-This file maps product behavior to proof.
+[PROJECT_STATUS.md](PROJECT_STATUS.md) is the concise snapshot;
+`scripts/bin/harness-cli query matrix` is the durable per-story authority.
 
-No product behavior has been defined or implemented yet. Do not mark a row
-implemented until tests or validation evidence exist.
+| Scope | Stories | Status | Durable proof |
+| --- | ---: | --- | --- |
+| Implemented story records | 73 | implemented | Verified 2026-07-13: `dotnet test ReserveForce.sln` passed 137/137 |
+| OCR core pilot foundation | US-075 | planned | preflight code and synthetic/fail-closed checks exist; governed proof is pending |
 
-## Status Values
+The product proof includes official/legacy Excel review and commit, personnel
+CRUD with soft delete/restore, encrypted SQLite, backup/hash/preflight/restore,
+official-template export, fake workbook, and the Windows self-contained package.
 
-| Status | Meaning |
-| --- | --- |
-| planned | Accepted as intended behavior, not implemented |
-| in_progress | Actively being built |
-| implemented | Implemented and proof exists |
-| changed | Contract changed after earlier implementation |
-| retired | No longer part of the product contract |
+## Queries
 
-## Matrix
+```bash
+dotnet test ReserveForce.sln
+scripts/bin/harness-cli query matrix
+scripts/bin/harness-cli story verify US-075
+```
 
-| Story | Contract | Unit | Integration | E2E | Platform | Status | Evidence |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| TBD | Add rows when story packets are created | no | no | no | no | planned | none |
-
-## Evidence Rules
-
-- Unit proof covers pure domain and application rules.
-- Integration proof covers backend enforcement, data integrity, provider
-  behavior, jobs, or service contracts.
-- E2E proof covers user-visible browser flows.
-- Platform proof covers only shell, deployment, mobile, desktop, or runtime
-  behavior that cannot be proven in lower layers.
-- A story can be implemented without every proof column if the story packet
-  explains why.
+Do not treat a story verification result as governed OCR completion. See
+`docs/stories/US-075-ocr-core-pilot-dataset-foundation/validation.md` for the
+remaining evidence gates.

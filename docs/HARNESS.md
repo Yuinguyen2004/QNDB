@@ -5,6 +5,15 @@ agents turn a future product spec into safe, validated work.
 
 The app is what users touch. The harness is what agents touch.
 
+## QNDB Project Note
+
+This repository is the QNDB Management product, not a blank Harness install.
+The reusable policy below still governs work, while current product scope,
+evidence, and blockers live in `README.md`, `docs/product/`, `docs/stories/`,
+and `scripts/bin/harness-cli query matrix`. References to the original v0
+baseline describe the Harness template history; they do not describe the
+current QNDB application or its validation surface.
+
 ## Mental Model
 
 ```text
@@ -368,26 +377,21 @@ A task is done only when:
   `scripts/bin/harness-cli backlog add`.
 - The final response says what changed and what was not attempted.
 
-## Future Validation Ladder
+## Current QNDB Validation
 
-No validation scripts exist yet. When implementation begins, the expected ladder
-is:
+Run the smallest relevant check and record the observed result:
 
-```text
-validate:quick
-  format, lint, typecheck, unit tests, architecture check
-
-test:integration
-  backend, database, provider, or service checks as the stack requires
-
-test:e2e
-  user-visible end-to-end flows
-
-test:platform
-  shell, mobile, desktop, or deployment smoke checks as the stack requires
-
-test:release
-  full suite, log checks, and performance smoke
+```bash
+dotnet test ReserveForce.sln
+scripts/demo-package.sh
+python3 -m py_compile tools/ocr-paddle/controlled_original_preflight.py tools/ocr-paddle/workspace_preflight.py tools/ocr-paddle/review_benchmark.py tools/ocr-paddle/prepare_dataset.py tools/ocr-paddle/baseline_recognize.py
+python3 tools/ocr-paddle/controlled_original_preflight.py
+python3 tools/ocr-paddle/workspace_preflight.py
+python3 tools/ocr-paddle/review_benchmark.py --self-test
+python3 tools/ocr-paddle/prepare_dataset.py --self-test
+scripts/bin/harness-cli story verify <story-id>
 ```
 
-Agents must not claim these commands pass until they exist and have been run.
+The OCR commands are synthetic/development checks only; they do not authorize
+a governed OCR run. `story verify` runs that story's configured proof command.
+Do not claim any command passes unless it was run for the change at hand.

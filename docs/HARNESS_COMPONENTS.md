@@ -1,5 +1,10 @@
 # Harness Components
 
+> Upstream `repository-harness` reference snapshot. This historical taxonomy
+> is not a statement of QNDB product components, implementation status, or
+> current repository inventory. See [ARCHITECTURE.md](ARCHITECTURE.md) and
+> [PROJECT_STATUS.md](PROJECT_STATUS.md) for the QNDB state.
+
 This taxonomy maps the current `repository-harness` repository to two
 component frameworks used by Phase 2 and updated by Phase 3 active
 observability work:

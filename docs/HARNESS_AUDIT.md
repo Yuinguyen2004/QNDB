@@ -29,10 +29,15 @@ The score is capped at 100.
 
 | Range | Interpretation |
 | --- | --- |
-| 0 | Perfect: records are traced, verified, and healthy. |
+| 0 | No counted durable-state drift. |
 | 1-25 | Healthy: minor housekeeping remains. |
 | 26-50 | Attention needed: drift is accumulating. |
 | 51-100 | Action required: stale state undermines Harness value. |
+
+An entropy score of `0` is not a claim that the QNDB product, documentation, or
+governed operations are complete or healthy. This audit does not assess source
+code defects, test coverage or freshness, product-document accuracy, security
+posture, real OCR-data eligibility/alignment, or unregistered external tools.
 
 Audit findings feed `scripts/bin/harness-cli propose`, which can turn repeated
 drift into proposed backlog items.

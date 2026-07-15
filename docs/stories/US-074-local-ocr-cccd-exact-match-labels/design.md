@@ -2,8 +2,10 @@
 
 ## Domain Model
 
-The existing manifest row remains the source of truth:
+Within this historical ignored benchmark only, the existing manifest row is the
+local label source:
 `doc_id`, `page`, `side`, `field`, `crop_path`, and `label`.
+It is not dataset-truth authority for the governed US-075 workflow.
 
 ## Application Flow
 

@@ -80,13 +80,14 @@ Excel khác mẫu rows preserve their original columns in `quan_nhan.source_raw_
 
 Phone numbers are preserved in `source_raw_json` but are not exported to sheet 1 because the official sheet 1 template has no phone-number column.
 
-## Phase 1 Verification
+## Verification Evidence
 
-Template foundation is not done until checks can prove:
+Implemented evidence covers expected sheet order, row 6/7 merged headers,
+hidden lookup/helper columns, validation ranges, and STT alignment across
+sheets 1, 4, and 5. The export path starts from a template copy; package and
+smoke evidence confirms a fake 11-sheet workbook retains hidden lookup sheets
+and opens in LibreOffice.
 
-- Expected sheet names and order.
-- Expected header rows and merged ranges.
-- Expected hidden lookup sheets and hidden helper columns.
-- Expected validation count/ranges for key sheets.
-- STT alignment across sheets 1, 4, and 5.
-- Exported workbook opens in LibreOffice and preserves template structure.
+The official workbook itself remains private. Evidence uses structural checks
+and fake fixtures only. Current proof details are in
+[../PROJECT_STATUS.md](../PROJECT_STATUS.md) and US-001/US-034/US-061/US-064.

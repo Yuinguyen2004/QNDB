@@ -10,8 +10,8 @@ normal
 
 ## Product Contract
 
-The local OCR lab must improve CCCD recognition beyond the current `6/21`
-valid-shape result on the prepared benchmark run without exposing source
+The local OCR lab must improve CCCD recognition beyond the historical `6/21`
+valid-shape baseline on the prepared benchmark run without exposing source
 filenames or field values. OCR remains benchmark-only and does not re-enter the
 product app.
 

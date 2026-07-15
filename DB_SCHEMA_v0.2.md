@@ -1,3 +1,8 @@
+> Historical schema design input. The implemented schema is version 3; see
+> [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md) and
+> [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for current authority. This file
+> is preserved as v0.2 design history.
+
 # DB_SCHEMA.md — ReserveForce Manager v0.2
 
 ## 1. Purpose

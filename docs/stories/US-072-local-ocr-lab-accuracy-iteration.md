@@ -14,6 +14,9 @@ Local OCR lab tooling must produce aggregate accuracy evidence above 50% on the
 current local OCR dataset before any real app run is reconsidered. Raw training
 filenames, CCCD, and field values stay local-only.
 
+This is historical benchmark-only acceptance for US-072, not the current
+governed dataset, holdout, or release-quality gate defined by US-075.
+
 ## Relevant Product Docs
 
 - `tools/ocr-paddle/README.md`

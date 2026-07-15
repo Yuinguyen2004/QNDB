@@ -1,5 +1,11 @@
 # Windows Pilot Package
 
+## Scope
+
+This package demonstrates the .NET desktop product only. OCR is a separate
+Python lab under `tools/ocr-paddle`; it is not packaged, not invoked by the app
+or CLI, and has no product import/write path.
+
 ## Build Package
 
 ```bash
